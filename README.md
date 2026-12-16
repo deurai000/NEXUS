@@ -72,7 +72,7 @@ For a source build, place a Windows amd64 Caddy build with the DuckDNS module in
 
 **Verification** Ten automated tests passed. Chrome and WebKit checks covered desktop and mobile layouts. Physical iPhone acceptance testing remains open.
 
-- [ ] Pair in Safari and check live readings.
+- [ ] Pair in browser and check live readings.
 - [ ] Test playback, volume, launching Calculator, window snapping and supported brightness controls.
 - [ ] Verify widget settings persist and the dashboard reconnects after a Wi-Fi interruption.
 - [ ] Cancel each power action and verify that unpairing removes access.
