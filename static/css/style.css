@@ -1,0 +1,548 @@
+/* ========================================
+   1. GLOBAL STYLES
+======================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #10141e;
+  color: #ffffff;
+  font-family: Arial, sans-serif;
+  display: flex;
+  min-height: 100vh;
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+h3 {
+  margin-top: 25px;
+  font-size: 16px;
+  color: #94a3b8;
+}
+
+p {
+  color: #94a3b8;
+}
+
+/* ========================================
+   2. BUTTONS
+======================================== */
+
+button {
+  background: #202533;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 15px;
+  cursor: pointer;
+  min-height: 48px;
+  transition: background 0.2s;
+}
+
+button:hover {
+  background: #30394b;
+}
+
+button:active {
+  background: #2563eb;
+}
+
+/* ========================================
+   3. SIDEBAR AND NAVIGATION
+======================================== */
+
+.sidebar {
+  width: 190px;
+  flex-shrink: 0;
+  background: #171c28;
+  padding: 20px;
+}
+
+.sidebar h2 {
+  color: #60a5fa;
+  letter-spacing: 4px;
+  margin-bottom: 35px;
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+nav button {
+  text-align: left;
+}
+
+nav .active {
+  background: #2563eb;
+}
+
+/* ========================================
+   4. DASHBOARD
+======================================== */
+
+.dashboard {
+  flex: 1;
+  min-width: 0;
+  padding: 24px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.status {
+  color: #34d399;
+  font-size: 14px;
+}
+
+/* ========================================
+   5. SYSTEM MONITORING
+======================================== */
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.card {
+  background: #202533;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid #30394b;
+}
+
+.card h2 {
+  font-size: 32px;
+  color: #60a5fa;
+}
+
+.card small {
+  display: block;
+  color: #94a3b8;
+  font-size: 12px;
+  margin-top: 12px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 7px;
+  background: #10141e;
+  border-radius: 10px;
+  margin-top: 15px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  background: #60a5fa;
+  border-radius: 10px;
+  transition: width 0.5s ease;
+}
+
+/* ========================================
+   6. APPLICATION LAUNCHER
+======================================== */
+
+.applications {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.applications button {
+  min-height: 75px;
+}
+
+.applications button:active {
+  transform: scale(0.96);
+  background: #2563eb;
+}
+
+/* ========================================
+   7. LOGIN PAGE
+======================================== */
+
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.login-card {
+  background: #171c28;
+  padding: 40px;
+  border-radius: 24px;
+  width: 360px;
+  max-width: 90%;
+  text-align: center;
+  border: 1px solid #30394b;
+}
+
+.login-card h1 {
+  color: #60a5fa;
+  letter-spacing: 8px;
+  font-size: 36px;
+}
+
+.login-card label {
+  display: block;
+  text-align: left;
+  margin-top: 30px;
+  margin-bottom: 10px;
+  color: #94a3b8;
+}
+
+.login-card input {
+  width: 100%;
+  padding: 15px;
+  border-radius: 10px;
+  border: 1px solid #30394b;
+  background: #10141e;
+  color: white;
+  font-size: 16px;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+  position: relative;
+  z-index: 1;
+  cursor: text;
+}
+
+.login-card button {
+  width: 100%;
+  margin-top: 20px;
+  background: #2563eb;
+}
+
+.error {
+  color: #f87171;
+}
+
+/* ========================================
+   8. LOGOUT
+======================================== */
+
+.logout-form {
+  margin-top: 30px;
+}
+
+.logout-form button {
+  width: 100%;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.logout-form button:hover {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+/* ========================================
+   9. NOTIFICATIONS
+======================================== */
+
+#notification:empty {
+  display: none;
+}
+
+.notification {
+  position: fixed;
+  bottom: 25px;
+  right: 25px;
+  padding: 16px 24px;
+  border-radius: 12px;
+  font-size: 14px;
+  z-index: 1000;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+}
+
+.notification.success {
+  background: #064e3b;
+  color: #a7f3d0;
+  border: 1px solid #10b981;
+}
+
+.notification.failure {
+  background: #7f1d1d;
+  color: #fecaca;
+  border: 1px solid #ef4444;
+}
+
+/* ========================================
+   10. MEDIA CONTROLS
+======================================== */
+
+.media-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.media-card {
+  background: #202533;
+  border: 1px solid #30394b;
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.media-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.media-card h2 {
+  font-size: 20px;
+}
+
+#volume-value {
+  color: #60a5fa;
+  font-size: 30px;
+}
+
+#volume-slider {
+  width: 100%;
+  height: 35px;
+  margin: 15px 0;
+  accent-color: #60a5fa;
+  cursor: pointer;
+}
+
+.volume-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.volume-buttons button {
+  background: #30394b;
+  font-size: 14px;
+}
+
+.playback-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 25px 0;
+}
+
+.playback-buttons button {
+  font-size: 24px;
+  min-width: 50px;
+  background: #30394b;
+}
+
+.playback-buttons .play-button {
+  background: #2563eb;
+  border-radius: 50%;
+  width: 65px;
+  height: 65px;
+}
+
+#mute-button.muted {
+  background: #7f1d1d;
+  color: #fecaca;
+}
+
+#media-status {
+  color: #94a3b8;
+}
+
+/* ========================================
+   11. DISPLAY MANAGEMENT
+======================================== */
+
+.display-panel {
+  background: #202533;
+  border: 1px solid #30394b;
+  border-radius: 18px;
+  padding: 24px;
+  margin-bottom: 25px;
+}
+
+.display-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+#display-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 15px;
+  margin: 20px 0;
+}
+
+.display-card {
+  background: #171c28;
+  border: 1px solid #30394b;
+  border-radius: 14px;
+  padding: 20px;
+  text-align: center;
+}
+
+.display-screen {
+  background: #182d49;
+  border: 2px solid #60a5fa;
+  border-radius: 8px;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: bold;
+  margin-bottom: 15px;
+}
+
+.display-card p {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-top: 8px;
+}
+
+.display-card.primary {
+  border-color: #60a5fa;
+}
+
+.display-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.display-buttons button {
+  background: #30394b;
+  min-height: 65px;
+  border-radius: 12px;
+}
+
+.display-buttons button:active {
+  background: #2563eb;
+  transform: scale(0.97);
+}
+
+/* ========================================
+   12. BRIGHTNESS MANAGEMENT
+======================================== */
+
+.brightness-panel,
+.window-panel {
+  background: #202533;
+  border: 1px solid #30394b;
+  border-radius: 18px;
+  padding: 24px;
+  margin-bottom: 25px;
+}
+
+#brightness-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.brightness-card {
+  background: #171c28;
+  border: 1px solid #30394b;
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.brightness-card h3 {
+  font-size: 16px;
+  margin-bottom: 15px;
+}
+
+.brightness-value {
+  font-size: 28px;
+  color: #60a5fa;
+  font-weight: bold;
+}
+
+.brightness-card input[type="range"] {
+  width: 100%;
+  height: 35px;
+  margin: 15px 0;
+  accent-color: #60a5fa;
+  cursor: pointer;
+}
+
+/* ========================================
+   13. WINDOW MANAGEMENT
+======================================== */
+
+.window-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.window-buttons button {
+  background: #30394b;
+  border-radius: 12px;
+  min-height: 65px;
+  font-size: 14px;
+}
+
+.window-buttons button:active {
+  background: #2563eb;
+  transform: scale(0.97);
+}
+
+/* ========================================
+   14. RESPONSIVE LAYOUT
+======================================== */
+
+@media (max-width: 1100px) {
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 1000px) {
+  .media-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .display-buttons,
+  .window-buttons {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 155px;
+    padding: 12px;
+  }
+
+  .dashboard {
+    padding: 15px;
+  }
+
+  .applications {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

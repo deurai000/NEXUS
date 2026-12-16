@@ -1,0 +1,576 @@
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    jsonify,
+    abort,
+    make_response,
+)
+
+from waitress import serve
+from datetime import datetime, timedelta
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+import os
+import secrets
+import config
+
+from controllers.pairing import PairingManager
+from controllers.network import get_network_info
+from controllers.system import get_system_stats
+from controllers.applications import launch_application
+from controllers.media import get_audio_status, control_media
+
+from controllers.display import get_display_status, change_display_mode
+from controllers.windows import (
+    get_brightness_status,
+    set_monitor_brightness,
+    control_window,
+)
+
+from controllers.auth import (
+    authorize_device,
+    validate_device,
+    revoke_token,
+    revoke_device,
+    get_devices,
+    REMEMBER_DAYS,
+)
+
+from controllers.auth import initialize_database
+
+initialize_database()
+
+app = Flask(__name__)
+pairing_manager = PairingManager()
+MANAGEMENT_TOKEN = os.environ.get("NEXUS_MANAGEMENT_TOKEN", "")
+app.secret_key = config.SECRET_KEY
+
+# Trust the single local Caddy reverse proxy.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+    SESSION_REFRESH_EACH_REQUEST=False,
+    MAX_CONTENT_LENGTH=16384,
+)
+
+DEVICE_COOKIE = "__Host-nexus_device"
+
+
+def current_device():
+    token = request.cookies.get(DEVICE_COOKIE)
+
+    return validate_device(token)
+
+
+def authenticated():
+    return current_device() is not None
+
+
+def csrf_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(32)
+
+    return session["csrf_token"]
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+def validate_csrf():
+    expected = session.get("csrf_token", "")
+    supplied = request.form.get("csrf_token", "")
+
+    if not expected or not secrets.compare_digest(expected, supplied):
+        abort(403)
+
+
+@app.template_filter("datetime")
+def format_datetime(timestamp):
+    return datetime.fromtimestamp(timestamp).strftime("%Y-%m-%d %H:%M")
+
+
+@app.after_request
+def security_headers(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+
+    return response
+
+
+# Dashboard
+@app.route("/")
+def home():
+    if not authenticated():
+        return redirect(url_for("pairing_page"))
+
+    return render_template("index.html")
+
+
+# Device pairing replaces the traditional password login.
+# Authorization still relies on a revocable, securely stored device token.
+@app.get("/login")
+def login():
+    return redirect(url_for("home") if authenticated() else url_for("pairing_page"))
+
+
+@app.post("/logout")
+def logout():
+    validate_csrf()
+    revoke_token(request.cookies.get(DEVICE_COOKIE))
+    session.clear()
+    response = make_response(redirect(url_for("pairing_page")))
+    response.delete_cookie(
+        DEVICE_COOKIE, path="/", secure=True, httponly=True, samesite="Strict"
+    )
+    return response
+
+
+# Authorized devices
+@app.route("/devices")
+def devices():
+
+    device = current_device()
+
+    if device is None:
+        return redirect(url_for("pairing_page"))
+
+    return render_template(
+        "devices.html", devices=get_devices(), current_id=device["id"]
+    )
+
+
+# Revoke a device
+@app.route("/devices/<int:device_id>/revoke", methods=["POST"])
+def remove_device(device_id):
+
+    device = current_device()
+
+    if device is None:
+        abort(401)
+
+    validate_csrf()
+
+    revoke_device(device_id)
+
+    if device_id == device["id"]:
+
+        session.clear()
+
+        response = make_response(redirect(url_for("login")))
+
+        response.delete_cookie(
+            DEVICE_COOKIE, path="/", secure=True, httponly=True, samesite="Strict"
+        )
+
+        return response
+
+    return redirect(url_for("devices"))
+
+
+# Live hardware monitoring
+@app.route("/api/system")
+def system_stats():
+
+    if not authenticated():
+        return jsonify({"error": "Unauthorized"}), 401
+
+    return jsonify(get_system_stats())
+
+
+# Application launcher API
+@app.route("/api/launch", methods=["POST"])
+def launch():
+
+    if not authenticated():
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    validate_csrf()
+
+    app_id = request.form.get("app_id", "")
+
+    try:
+        result = launch_application(app_id)
+
+        return jsonify(result), (200 if result["success"] else 400)
+
+    except OSError:
+        return (
+            jsonify({"success": False, "message": "Unable to launch application"}),
+            500,
+        )
+
+
+# Audio status API
+@app.route("/api/media", methods=["GET"])
+def media_status():
+
+    if not authenticated():
+        return jsonify({"error": "Unauthorized"}), 401
+
+    try:
+        return jsonify(get_audio_status())
+
+    except Exception:
+        app.logger.exception("Audio status failed")
+
+        return jsonify({"error": "Audio device unavailable"}), 503
+
+
+# Media control API
+@app.route("/api/media/control", methods=["POST"])
+def media_control():
+
+    if not authenticated():
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    validate_csrf()
+
+    action = request.form.get("action", "")
+    value = request.form.get("value")
+
+    try:
+
+        result = control_media(action, value)
+
+        return jsonify({"success": True, "message": "Media command sent", **result})
+
+    except (ValueError, TypeError):
+
+        return jsonify({"success": False, "message": "Invalid media command"}), 400
+
+    except Exception:
+
+        app.logger.exception("Media control failed")
+
+        return jsonify({"success": False, "message": "Audio control unavailable"}), 503
+
+
+# Display information API
+@app.route("/api/displays", methods=["GET"])
+def display_status():
+
+    if not authenticated():
+        return jsonify({"error": "Unauthorized"}), 401
+
+    try:
+        return jsonify(get_display_status())
+
+    except Exception:
+        app.logger.exception("Display detection failed")
+
+        return jsonify({"error": "Display detection unavailable"}), 503
+
+
+# Display control API
+@app.route("/api/displays/control", methods=["POST"])
+def display_control():
+
+    if not authenticated():
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    validate_csrf()
+
+    mode = request.form.get("mode", "")
+
+    try:
+        return jsonify(change_display_mode(mode))
+
+    except ValueError:
+        return jsonify({"success": False, "message": "Invalid display mode"}), 400
+
+    except OSError:
+        app.logger.exception("Display control failed")
+
+        return (
+            jsonify({"success": False, "message": "Display control unavailable"}),
+            503,
+        )
+
+
+# Monitor brightness status API
+@app.route("/api/brightness", methods=["GET"])
+def brightness_status():
+
+    if not authenticated():
+        return jsonify({"error": "Unauthorized"}), 401
+
+    try:
+        return jsonify(get_brightness_status())
+
+    except Exception:
+
+        app.logger.exception("Brightness detection failed")
+
+        return jsonify({"error": "Brightness unavailable"}), 503
+
+
+# Monitor brightness control API
+@app.route("/api/brightness/control", methods=["POST"])
+def brightness_control():
+
+    if not authenticated():
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    validate_csrf()
+
+    try:
+
+        monitor_id = request.form.get("monitor_id")
+        value = request.form.get("value")
+
+        return jsonify(set_monitor_brightness(monitor_id, value))
+
+    except (ValueError, TypeError):
+
+        return jsonify({"success": False, "message": "Invalid brightness command"}), 400
+
+    except Exception:
+
+        app.logger.exception("Brightness control failed")
+
+        return (
+            jsonify({"success": False, "message": "Monitor brightness unavailable"}),
+            503,
+        )
+
+
+# Window management API
+@app.route("/api/windows/control", methods=["POST"])
+def window_control():
+
+    if not authenticated():
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    validate_csrf()
+
+    action = request.form.get("action", "")
+
+    try:
+        return jsonify(control_window(action))
+
+    except ValueError:
+
+        return jsonify({"success": False, "message": "Invalid window command"}), 400
+
+    except Exception:
+
+        app.logger.exception("Window control failed")
+
+        return jsonify({"success": False, "message": "Window control unavailable"}), 503
+
+
+@app.get("/sw.js")
+def service_worker():
+    response = app.send_static_file("sw.js")
+
+    response.headers["Content-Type"] = "application/javascript"
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+
+    return response
+
+
+@app.get("/pair")
+def pairing_page():
+    return render_template("pair.html")
+
+
+@app.post("/api/pair/request")
+def request_pairing():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request."}), 400
+
+    result = pairing_manager.create_request(data.get("token"), data.get("device_name"))
+
+    if result is None:
+        return jsonify({"error": "Invalid or expired pairing code."}), 400
+
+    return jsonify({"status": "pending", **result}), 201
+
+
+@app.post("/api/pair/status")
+def pairing_status():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request."}), 400
+
+    request_id = data.get("request_id")
+    request_secret = data.get("request_secret")
+
+    if not isinstance(request_id, str):
+        return jsonify({"error": "Invalid request ID."}), 400
+
+    if not isinstance(request_secret, str):
+        return jsonify({"error": "Invalid request secret."}), 400
+
+    status = pairing_manager.get_status(request_id, request_secret)
+
+    return jsonify({"status": status})
+
+
+@app.post("/api/pair/redeem")
+def redeem_pairing():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request."}), 400
+
+    request_id = data.get("request_id")
+    request_secret = data.get("request_secret")
+
+    if not isinstance(request_id, str):
+        return jsonify({"error": "Invalid request ID."}), 400
+
+    if not isinstance(request_secret, str):
+        return jsonify({"error": "Invalid request secret."}), 400
+
+    device_name = pairing_manager.consume_approved(request_id, request_secret)
+
+    if device_name is None:
+        return jsonify({"error": "Request not approved or expired."}), 403
+
+    device_token = authorize_device(device_name, remember=True)
+
+    session.clear()
+    session.permanent = True
+
+    csrf_token()
+
+    response = jsonify({"status": "connected", "redirect": "/"})
+
+    response.set_cookie(
+        DEVICE_COOKIE,
+        device_token,
+        max_age=REMEMBER_DAYS * 24 * 60 * 60,
+        secure=True,
+        httponly=True,
+        samesite="Strict",
+        path="/",
+    )
+
+    return response
+
+
+def require_local_management():
+    if request.remote_addr != "127.0.0.1":
+        abort(403)
+
+    if any(
+        request.headers.get(header)
+        for header in ("X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host")
+    ):
+        abort(403)
+
+    token = request.headers.get("X-Nexus-Management-Token", "")
+
+    if not MANAGEMENT_TOKEN:
+        abort(503)
+
+    if not secrets.compare_digest(token, MANAGEMENT_TOKEN):
+        abort(403)
+
+
+@app.get("/api/local/pairing/pending")
+def pending_pairing_requests():
+    require_local_management()
+
+    return jsonify({"requests": pairing_manager.get_pending_requests()})
+
+
+@app.post("/api/local/pairing/decide")
+def decide_pairing_request():
+    require_local_management()
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request."}), 400
+
+    request_id = data.get("request_id")
+    approved = data.get("approved")
+
+    if not isinstance(request_id, str):
+        return jsonify({"error": "Invalid request ID."}), 400
+
+    if not isinstance(approved, bool):
+        return jsonify({"error": "Invalid decision."}), 400
+
+    success = pairing_manager.decide(request_id, approved)
+
+    if not success:
+        return jsonify({"error": "Request expired or unavailable."}), 404
+
+    return jsonify({"status": "approved" if approved else "rejected"})
+
+
+@app.post("/api/local/pairing/generate")
+def generate_pairing():
+
+    if request.remote_addr != "127.0.0.1":
+        abort(403)
+
+    if any(
+        request.headers.get(header)
+        for header in ("X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host")
+    ):
+        abort(403)
+
+    token = request.headers.get("X-Nexus-Management-Token", "")
+
+    if not MANAGEMENT_TOKEN:
+        abort(503)
+
+    if not secrets.compare_digest(token, MANAGEMENT_TOKEN):
+        abort(403)
+
+    network = get_network_info()
+
+    if not network["ip"]:
+        return jsonify({"error": "No network connection"}), 503
+
+    pairing_data = pairing_manager.generate(network["url"])
+
+    return jsonify(pairing_data)
+
+
+@app.get("/api/health")
+def health_check():
+    return jsonify({"status": "online", "application": "NEXUS"})
+
+
+# Start NEXUS
+if __name__ == "__main__":
+
+    print("=" * 40)
+    print("       NEXUS COMMAND CENTER")
+    print("=" * 40)
+
+    from controllers.auth import initialize_database
+
+    initialize_database()
+    print("Device authorization enabled (pairing-only).")
+    print("NEXUS server started successfully.")
+    print("Backend: http://127.0.0.1:5000")
+    print("Access NEXUS through Caddy HTTPS.")
+    print("Press Ctrl+C to stop the server.")
+
+    serve(
+        app,
+        host="127.0.0.1",
+        port=config.PORT,
+        threads=4,
+        clear_untrusted_proxy_headers=False,
+    )

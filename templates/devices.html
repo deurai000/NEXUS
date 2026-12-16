@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>NEXUS - Authorized Devices</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .devices-page {
+            padding: 30px;
+            width: 100%;
+        }
+
+        .device-card {
+            background: #202533;
+            border: 1px solid #30394b;
+            border-radius: 16px;
+            padding: 20px;
+            margin-top: 15px;
+        }
+
+        .device-card p {
+            margin: 8px 0;
+        }
+
+        .current-device {
+            color: #34d399;
+        }
+
+        .revoke-button {
+            background: #7f1d1d;
+            margin-top: 15px;
+        }
+
+        .back-link {
+            color: #60a5fa;
+            text-decoration: none;
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <main class="devices-page">
+
+        <a class="back-link"
+           href="{{ url_for('home') }}">
+            ← Back to Dashboard
+        </a>
+
+        <h1 style="margin-top: 25px;">
+            Authorized Devices
+        </h1>
+
+        <p>Manage devices connected to NEXUS.</p>
+
+        {% for device in devices %}
+
+            <section class="device-card">
+
+                <h2>{{ device.device_name }}</h2>
+
+                {% if device.id == current_id %}
+                    <p class="current-device">
+                        ● Current Device
+                    </p>
+                {% endif %}
+
+                <p>
+                    Authorized:
+                    {{ device.created_at | datetime }}
+                </p>
+
+                <p>
+                    Last active:
+                    {{ device.last_seen | datetime }}
+                </p>
+
+                <p>
+                    Expires:
+                    {{ device.expires_at | datetime }}
+                </p>
+
+                <form method="POST"
+                      action="{{ url_for(
+                          'remove_device',
+                          device_id=device.id
+                      ) }}">
+
+                    <input type="hidden"
+                           name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <button type="submit"
+                            class="revoke-button">
+                        Revoke Access
+                    </button>
+
+                </form>
+
+            </section>
+
+        {% else %}
+
+            <p>No authorized devices.</p>
+
+        {% endfor %}
+
+    </main>
+
+</body>
+</html>

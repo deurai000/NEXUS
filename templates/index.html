@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <meta name="csrf-token"
+          content="{{ csrf_token() }}">
+
+    <title>NEXUS</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <!-- PWA Configuration -->
+
+    <link rel="manifest" href="/static/manifest.json">
+
+    <meta name="theme-color" content="#111827">
+
+    <link rel="icon" type="image/png"
+          href="/static/icons/icon-192.png">
+
+    <link rel="apple-touch-icon"
+          href="/static/icons/icon-180.png">
+
+    <meta name="apple-mobile-web-app-capable"
+          content="yes">
+
+    <meta name="apple-mobile-web-app-status-bar-style"
+          content="black-translucent">
+
+    <meta name="apple-mobile-web-app-title"
+          content="NEXUS">
+
+</head>
+
+<body>
+
+    <!-- Sidebar -->
+
+    <aside class="sidebar">
+
+        <h2>NEXUS</h2>
+
+        <nav>
+            <button class="active">Home</button>
+            <button>Developer</button>
+            <button>System Monitor</button>
+            <button>Displays</button>
+            <button>Media</button>
+            <button>Settings</button>
+        </nav>
+
+        <form action="{{ url_for('logout') }}"
+              method="POST"
+              class="logout-form">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <button type="submit">Logout</button>
+
+        </form>
+
+    </aside>
+
+    <!-- Main Dashboard -->
+
+    <main class="dashboard">
+
+        <header>
+
+            <div>
+                <h1>Command Center</h1>
+                <p>Personal PC Controller</p>
+            </div>
+
+            <span class="status" id="connection-status">
+                Connecting...
+            </span>
+
+        </header>
+
+        <!-- Hardware Monitoring -->
+
+        <section class="metrics">
+
+            <div class="card">
+
+                <p>CPU Usage</p>
+                <h2 id="cpu">--%</h2>
+
+                <div class="progress-track">
+                    <div class="progress-fill"
+                         id="cpu-bar"></div>
+                </div>
+
+                <small id="cpu-details">Loading...</small>
+
+            </div>
+
+            <div class="card">
+
+                <p>RAM Usage</p>
+                <h2 id="ram">--%</h2>
+
+                <div class="progress-track">
+                    <div class="progress-fill"
+                         id="ram-bar"></div>
+                </div>
+
+                <small id="ram-details">Loading...</small>
+
+            </div>
+
+            <div class="card">
+
+                <p>Storage Usage</p>
+                <h2 id="storage">--%</h2>
+
+                <div class="progress-track">
+                    <div class="progress-fill"
+                         id="storage-bar"></div>
+                </div>
+
+                <small id="storage-details">Loading...</small>
+
+            </div>
+
+            <div class="card">
+
+                <p>Laptop Battery</p>
+                <h2 id="battery">--%</h2>
+
+                <div class="progress-track">
+                    <div class="progress-fill"
+                         id="battery-bar"></div>
+                </div>
+
+                <small id="battery-details">Loading...</small>
+
+            </div>
+
+        </section>
+
+        <!-- Application Launcher -->
+
+        <h3>Quick Launch</h3>
+
+        <section class="applications">
+
+            <button onclick="launchApp('vscode')">
+                VS Code
+            </button>
+
+            <button onclick="launchApp('chrome')">
+                Chrome
+            </button>
+
+            <button onclick="launchApp('github')">
+                GitHub
+            </button>
+
+            <button onclick="launchApp('chatgpt')">
+                ChatGPT
+            </button>
+
+            <button onclick="launchApp('terminal')">
+                Terminal
+            </button>
+
+            <button onclick="launchApp('xampp')">
+                XAMPP
+            </button>
+
+            <button onclick="launchApp('explorer')">
+                File Explorer
+            </button>
+
+            <button onclick="launchApp('phpmyadmin')">
+                phpMyAdmin
+            </button>
+
+            <button onclick="launchApp('taskmanager')">
+                Task Manager
+            </button>
+
+            <button onclick="launchApp('calculator')">
+                Calculator
+            </button>
+
+            <button onclick="launchApp('notepad')">
+                Notepad
+            </button>
+
+        </section>
+
+        <div id="notification" role="status"></div>
+
+        <!-- System Controls -->
+
+        <h3>System Controls</h3>
+
+        <section class="applications">
+
+            <button>Volume</button>
+            <button>Displays</button>
+            <button>Lock PC</button>
+            <button>Sleep</button>
+
+        </section>
+
+        <!-- Media Controls -->
+
+        <h3>Media Control</h3>
+
+        <section class="media-panel">
+
+            <div class="media-card">
+
+                <div class="media-heading">
+
+                    <div>
+                        <h2>System Audio</h2>
+                        <p>Windows audio output</p>
+                    </div>
+
+                    <h2 id="volume-value">--%</h2>
+
+                </div>
+
+                <input type="range"
+                       id="volume-slider"
+                       min="0"
+                       max="100"
+                       value="0"
+                       aria-label="System volume"
+                       disabled>
+
+                <div class="volume-buttons">
+
+                    <button onclick="sendMedia('volume_down')">
+                        Volume -
+                    </button>
+
+                    <button id="mute-button"
+                            onclick="sendMedia('mute')">
+                        Mute
+                    </button>
+
+                    <button onclick="sendMedia('volume_up')">
+                        Volume +
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="media-card">
+
+                <h2>Media Playback</h2>
+
+                <p>Control active media applications</p>
+
+                <div class="playback-buttons">
+
+                    <button onclick="sendMedia('previous')">
+                        ⏮
+                    </button>
+
+                    <button class="play-button"
+                            onclick="sendMedia('play_pause')">
+                        ⏯
+                    </button>
+
+                    <button onclick="sendMedia('next')">
+                        ⏭
+                    </button>
+
+                    <button onclick="sendMedia('stop')">
+                        ⏹
+                    </button>
+
+                </div>
+
+                <small id="media-status">
+                    Connecting to audio...
+                </small>
+
+            </div>
+
+        </section>
+
+        <!-- Display Manager -->
+
+        <h3>Display Manager</h3>
+
+        <section class="display-panel">
+
+            <div class="display-header">
+
+                <div>
+
+                    <h2>Connected Displays</h2>
+
+                    <p id="display-count">
+                        Detecting displays...
+                    </p>
+
+                </div>
+
+                <button onclick="updateDisplays()">
+                    Refresh
+                </button>
+
+            </div>
+
+            <div id="display-list"></div>
+
+            <h3>Display Mode</h3>
+
+            <div class="display-buttons">
+
+                <button onclick="setDisplayMode('internal')">
+                    PC Screen Only
+                </button>
+
+                <button onclick="setDisplayMode('duplicate')">
+                    Duplicate
+                </button>
+
+                <button onclick="setDisplayMode('extend')">
+                    Extend
+                </button>
+
+                <button onclick="setDisplayMode('external')">
+                    Second Screen Only
+                </button>
+
+            </div>
+
+        </section>
+
+        <!-- Monitor Brightness -->
+
+        <h3>Monitor Brightness</h3>
+
+        <section class="brightness-panel">
+
+            <div class="display-header">
+
+                <h2>Brightness Control</h2>
+
+                <button onclick="updateBrightness()">
+                    Refresh
+                </button>
+
+            </div>
+
+            <div id="brightness-list">
+                Detecting supported monitors...
+            </div>
+
+        </section>
+
+        <!-- Window Management -->
+
+        <h3>Window Management</h3>
+
+        <section class="window-panel">
+
+            <p>Control the active window on your PC.</p>
+
+            <div class="window-buttons">
+
+                <button onclick="sendWindow('move_left')">
+                    ← Move to Monitor
+                </button>
+
+                <button onclick="sendWindow('move_right')">
+                    Move to Monitor →
+                </button>
+
+                <button onclick="sendWindow('maximize')">
+                    Maximize
+                </button>
+
+                <button onclick="sendWindow('minimize')">
+                    Minimize
+                </button>
+
+                <button onclick="sendWindow('snap_left')">
+                    Snap Left
+                </button>
+
+                <button onclick="sendWindow('snap_right')">
+                    Snap Right
+                </button>
+
+                <button onclick="sendWindow('restore')">
+                    Restore
+                </button>
+
+                <button onclick="sendWindow('desktop')">
+                    Show Desktop
+                </button>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- JavaScript -->
+
+    <script src="{{ url_for('static', filename='js/script.js') }}">
+    </script>
+
+    <script src="/static/js/pwa.js"></script>
+
+    <script src="/static/js/connection.js"></script>
+
+</body>
+
+</html> 

@@ -1,0 +1,418 @@
+import sys
+import secrets
+import json
+import urllib.request
+import qrcode
+import subprocess
+
+from pathlib import Path
+from io import BytesIO
+from urllib.parse import urlencode
+
+from PySide6.QtCore import Qt, QProcess, QProcessEnvironment, QTimer
+from PySide6.QtGui import QPixmap
+
+from PySide6.QtWidgets import (
+    QApplication,
+    QWidget,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QPlainTextEdit,
+    QDialog,
+    QMessageBox,
+)
+
+BASE_DIR = Path(__file__).resolve().parent
+
+
+class NexusDesktop(QWidget):
+
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowTitle("NEXUS Control")
+        self.resize(600, 500)
+
+        self.server = QProcess(self)
+        self.management_token = secrets.token_urlsafe(32)
+        self.approval_active = False
+
+        self.pairing_timer = QTimer(self)
+        self.pairing_timer.setInterval(2000)
+        self.pairing_timer.timeout.connect(self.check_pairing_requests)
+        self.pairing_timer.start()
+
+        self.server.setWorkingDirectory(str(BASE_DIR))
+
+        self.server.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+
+        layout = QVBoxLayout()
+
+        title = QLabel("NEXUS")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setStyleSheet("font-size: 36px; font-weight: bold;")
+
+        self.status = QLabel("Server Offline")
+        self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.start_button = QPushButton("Start Server")
+        self.pair_button = QPushButton("Pair New Device")
+        self.stop_button = QPushButton("Stop Server")
+
+        self.pair_button.setEnabled(False)
+        self.stop_button.setEnabled(False)
+
+        self.logs = QPlainTextEdit()
+        self.logs.setReadOnly(True)
+        self.logs.setMaximumBlockCount(500)
+
+        self.logs.setPlaceholderText("Server activity will appear here...")
+
+        layout.addWidget(title)
+        layout.addWidget(self.status)
+        layout.addWidget(self.start_button)
+        layout.addWidget(self.pair_button)
+        layout.addWidget(self.stop_button)
+        layout.addWidget(self.logs)
+
+        self.setLayout(layout)
+
+        self.start_button.clicked.connect(self.start_server)
+
+        self.stop_button.clicked.connect(self.stop_server)
+
+        self.pair_button.clicked.connect(self.show_pairing_qr)
+
+        self.server.started.connect(self.server_started)
+
+        self.server.finished.connect(self.server_stopped)
+
+        self.server.readyReadStandardOutput.connect(self.read_logs)
+
+        self.server.errorOccurred.connect(self.server_error)
+
+        self.setStyleSheet("""
+            QWidget {
+                background-color: #111827;
+                color: white;
+                font-size: 16px;
+            }
+
+            QPushButton {
+                background-color: #2563eb;
+                border: none;
+                border-radius: 10px;
+                padding: 15px;
+            }
+
+            QPushButton:hover {
+                background-color: #1d4ed8;
+            }
+
+            QPushButton:disabled {
+                background-color: #374151;
+                color: #9ca3af;
+            }
+
+            QPlainTextEdit {
+                background-color: #030712;
+                border: 1px solid #374151;
+                border-radius: 10px;
+                padding: 10px;
+                font-size: 12px;
+            }
+        """)
+
+    # Start NEXUS server
+
+    def start_server(self):
+
+        self.logs.clear()
+
+        self.status.setText("Starting Server...")
+        self.status.setStyleSheet("color: #f59e0b;")
+
+        self.start_button.setEnabled(False)
+
+        self.management_token = secrets.token_urlsafe(32)
+
+        environment = QProcessEnvironment.systemEnvironment()
+
+        environment.insert("NEXUS_MANAGEMENT_TOKEN", self.management_token)
+
+        self.server.setProcessEnvironment(environment)
+
+        self.server.start(sys.executable, ["-u", str(BASE_DIR / "start_nexus.py")])
+
+    # Server process started
+
+    def server_started(self):
+
+        self.status.setText("Initializing Server...")
+        self.status.setStyleSheet("color: #f59e0b;")
+
+        self.stop_button.setEnabled(True)
+        self.pair_button.setEnabled(False)
+
+    # Generate and display pairing QR code
+
+    def show_pairing_qr(self):
+
+        try:
+
+            request = urllib.request.Request(
+                "http://127.0.0.1:5000/api/local/pairing/generate",
+                data=b"",
+                headers={"X-Nexus-Management-Token": self.management_token},
+                method="POST",
+            )
+
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+            with opener.open(request, timeout=3) as response:
+
+                pairing_data = json.loads(response.read())
+
+            qr = qrcode.QRCode(box_size=6, border=4)
+
+            pairing_url = (
+                pairing_data["server"].rstrip("/")
+                + "/pair#"
+                + urlencode({"token": pairing_data["token"]})
+            )
+
+            qr.add_data(pairing_url)
+            qr.make(fit=True)
+
+            image = qr.make_image(fill_color="black", back_color="white")
+
+            buffer = BytesIO()
+            image.save(buffer, format="PNG")
+
+            pixmap = QPixmap()
+
+            if not pixmap.loadFromData(buffer.getvalue()):
+                raise RuntimeError("Unable to load QR code.")
+
+            dialog = QDialog(self)
+
+            dialog.setWindowTitle("Pair New Device")
+            dialog.resize(450, 500)
+
+            layout = QVBoxLayout(dialog)
+
+            title = QLabel("Scan to connect to NEXUS")
+
+            title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            title.setStyleSheet("font-size: 22px; font-weight: bold;")
+
+            qr_label = QLabel()
+            qr_label.setPixmap(pixmap)
+
+            qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            instruction = QLabel("This pairing code expires after 120 seconds.")
+
+            instruction.setWordWrap(True)
+
+            instruction.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            close_button = QPushButton("Close")
+
+            close_button.clicked.connect(dialog.accept)
+
+            layout.addWidget(title)
+            layout.addWidget(qr_label)
+            layout.addWidget(instruction)
+            layout.addWidget(close_button)
+
+            dialog.exec()
+
+        except Exception as error:
+
+            QMessageBox.critical(self, "Pairing Error", str(error))
+
+    def check_pairing_requests(self):
+        if self.approval_active:
+            return
+
+        if self.server.state() != QProcess.ProcessState.Running:
+            return
+
+        if self.status.text() != "Server Online":
+            return
+
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+            headers = {"X-Nexus-Management-Token": self.management_token}
+
+            request = urllib.request.Request(
+                "http://127.0.0.1:5000/api/local/pairing/pending", headers=headers
+            )
+
+            with opener.open(request, timeout=2) as response:
+                result = json.loads(response.read())
+
+            pending = result.get("requests", [])
+
+            if not pending:
+                return
+
+            self.approval_active = True
+
+            device = pending[0]
+
+            message = QMessageBox(self)
+            message.setWindowTitle("NEXUS Device Authorization")
+            message.setTextFormat(Qt.TextFormat.PlainText)
+            message.setText(
+                f"Device: {device['device_name']}\n\n"
+                "Allow this device to control your computer?"
+            )
+            message.setStandardButtons(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            )
+            message.setDefaultButton(QMessageBox.StandardButton.No)
+
+            approved = message.exec() == QMessageBox.StandardButton.Yes
+
+            payload = json.dumps(
+                {"request_id": device["request_id"], "approved": approved}
+            ).encode("utf-8")
+
+            request = urllib.request.Request(
+                "http://127.0.0.1:5000/api/local/pairing/decide",
+                data=payload,
+                headers={**headers, "Content-Type": "application/json"},
+                method="POST",
+            )
+
+            with opener.open(request, timeout=3) as response:
+                result = json.loads(response.read())
+
+            self.logs.appendPlainText(
+                f"Pairing {result['status']}: " f"{device['device_name']}"
+            )
+
+        except Exception as error:
+            self.logs.appendPlainText(f"Pairing check: {error}")
+
+        finally:
+            self.approval_active = False
+
+    # Stop NEXUS and its child processes
+
+    def stop_server(self):
+
+        self.status.setText("Stopping Server...")
+        self.status.setStyleSheet("color: #f59e0b;")
+
+        self.stop_button.setEnabled(False)
+        self.pair_button.setEnabled(False)
+
+        pid = self.server.processId()
+
+        if not pid:
+            self.server_stopped()
+            return
+
+        try:
+
+            result = subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+
+            if result.returncode != 0:
+
+                if self.server.state() != QProcess.ProcessState.NotRunning:
+                    raise RuntimeError(
+                        result.stderr.strip()
+                        or result.stdout.strip()
+                        or "Unable to stop server."
+                    )
+
+        except Exception as error:
+
+            self.logs.appendPlainText(f"Shutdown error: {error}")
+
+            self.status.setText("Shutdown Failed")
+            self.status.setStyleSheet("color: #ef4444;")
+
+            self.stop_button.setEnabled(True)
+
+    # Server stopped
+
+    def server_stopped(self, *args):
+
+        self.status.setText("Server Offline")
+        self.status.setStyleSheet("color: #ef4444;")
+
+        self.start_button.setEnabled(True)
+        self.stop_button.setEnabled(False)
+        self.pair_button.setEnabled(False)
+
+    # Display server logs
+
+    def read_logs(self):
+
+        output = bytes(self.server.readAllStandardOutput()).decode(
+            "utf-8", errors="replace"
+        )
+
+        self.logs.appendPlainText(output.rstrip())
+
+        if "NEXUS_READY" in self.logs.toPlainText():
+
+            if self.stop_button.isEnabled():
+
+                self.status.setText("Server Online")
+                self.status.setStyleSheet("color: #22c55e;")
+
+                self.pair_button.setEnabled(True)
+
+    # Handle server errors
+
+    def server_error(self, error):
+
+        self.logs.appendPlainText(self.server.errorString())
+
+        if self.server.state() == QProcess.ProcessState.NotRunning:
+            self.server_stopped()
+
+    # Handle application closing
+
+    def closeEvent(self, event):
+
+        if self.server.state() != QProcess.ProcessState.NotRunning:
+
+            self.stop_server()
+
+            if not self.server.waitForFinished(5000):
+
+                QMessageBox.warning(
+                    self,
+                    "Shutdown Error",
+                    "NEXUS could not stop completely. " "Please try again.",
+                )
+
+                event.ignore()
+                return
+
+        event.accept()
+
+
+if __name__ == "__main__":
+
+    app = QApplication(sys.argv)
+
+    window = NexusDesktop()
+    window.show()
+
+    sys.exit(app.exec())

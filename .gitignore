@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+*.db
+*.log
+config.py
+# Generated proxy configuration and local backups
+/Caddyfile
+*_backup.py
+*.key

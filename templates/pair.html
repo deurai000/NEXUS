@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+
+    <title>NEXUS | Pair Device</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #111827;
+            color: white;
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        .card {
+            background: #1f2937;
+            padding: 30px;
+            border-radius: 24px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 36px;
+            letter-spacing: 5px;
+        }
+
+        p {
+            color: #9ca3af;
+            line-height: 1.6;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            margin: 20px 0;
+            border: 1px solid #374151;
+            border-radius: 12px;
+            background: #111827;
+            color: white;
+            font-size: 16px;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            background: #2563eb;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            background: #374151;
+            cursor: not-allowed;
+        }
+
+        #status {
+            margin-top: 20px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+
+        <h1>NEXUS</h1>
+
+        <h2>Pair New Device</h2>
+
+        <p>Connect this device to your NEXUS computer.</p>
+
+        <input
+            type="text"
+            id="device-name"
+            placeholder="Enter device name"
+            maxlength="64"
+        >
+
+        <button id="pair-button" disabled>
+            Request Connection
+        </button>
+
+        <p id="status">Checking pairing information...</p>
+
+    </div>
+
+    <script>
+    const params = new URLSearchParams(
+        window.location.hash.substring(1)
+    );
+
+    const pairingToken = params.get("token");
+
+    history.replaceState(null, "", window.location.pathname);
+
+    const status = document.getElementById("status");
+    const button = document.getElementById("pair-button");
+    const deviceInput = document.getElementById("device-name");
+
+    async function postJSON(url, data) {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(data),
+            cache: "no-store"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || "Connection failed."
+            );
+        }
+
+        return result;
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    if (!pairingToken) {
+        status.textContent = "Invalid pairing link.";
+        button.disabled = true;
+    } else {
+        status.textContent = "Ready to connect.";
+        button.disabled = false;
+    }
+
+    button.addEventListener("click", async () => {
+        const deviceName = deviceInput.value.trim();
+
+        if (!deviceName) {
+            status.textContent = "Please enter a device name.";
+            return;
+        }
+
+        button.disabled = true;
+        deviceInput.disabled = true;
+
+        status.textContent = "Sending connection request...";
+
+        try {
+            const result = await postJSON(
+                "/api/pair/request",
+                {
+                    token: pairingToken,
+                    device_name: deviceName
+                }
+            );
+
+            const credentials = {
+                request_id: result.request_id,
+                request_secret: result.request_secret
+            };
+
+            status.textContent =
+                "Waiting for approval on your computer...";
+
+            const deadline = Date.now() + 180000;
+
+            while (Date.now() < deadline) {
+                await sleep(2000);
+
+                const check = await postJSON(
+                    "/api/pair/status",
+                    credentials
+                );
+
+                if (check.status === "approved") {
+                    status.textContent = "Connecting...";
+
+                    const login = await postJSON(
+                        "/api/pair/redeem",
+                        credentials
+                    );
+
+                    status.textContent = "Connected successfully!";
+
+                    window.location.replace(login.redirect);
+                    return;
+                }
+
+                if (check.status === "rejected") {
+                    status.textContent =
+                        "Connection rejected by your computer.";
+                    return;
+                }
+
+                if (check.status === "invalid") {
+                    status.textContent =
+                        "Pairing request expired. Scan a new QR code.";
+                    return;
+                }
+            }
+
+            status.textContent =
+                "Request timed out. Scan a new QR code.";
+
+        } catch (error) {
+            status.textContent =
+                error.message + " Scan a new QR code to retry.";
+        }
+    });
+</script>
+
+</body>
+</html>
