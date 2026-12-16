@@ -1,5 +1,6 @@
 import sys
-from controllers import trusted, startup
+import os
+from controllers import trusted, startup, exchange
 import secrets
 import json
 import urllib.request
@@ -32,7 +33,7 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 1.0.0")
+        self.setWindowTitle("NEXUS Control · 2.0.0 beta 1")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)
@@ -91,6 +92,12 @@ class NexusDesktop(QWidget):
         self.autostart.setChecked(startup.enabled())
         self.autostart.clicked.connect(self.toggle_startup)
         layout.addWidget(self.autostart)
+        self.allow_input = QCheckBox("Allow paired devices to control mouse and keyboard")
+        self.allow_files = QCheckBox("Allow paired devices to send files and read Outbox")
+        self.transfer_button = QPushButton("Open Inbox and Outbox folder")
+        self.transfer_button.clicked.connect(self.open_transfer)
+        for control in (self.allow_input, self.allow_files, self.transfer_button):
+            layout.addWidget(control)
         self.dns_button = QPushButton("Configure DuckDNS HTTPS")
         self.dns_button.clicked.connect(self.configure_dns)
         layout.addWidget(self.dns_button)
@@ -146,6 +153,14 @@ class NexusDesktop(QWidget):
                 font-size: 12px;
             }
         """)
+
+    def open_transfer(self):
+        try:
+            exchange.folder("Inbox")
+            exchange.folder("Outbox")
+            os.startfile(exchange.ROOT)
+        except (ValueError, OSError):
+            QMessageBox.warning(self, "File transfer", "Cannot open the transfer folder.")
 
     def toggle_startup(self, checked):
         try:
@@ -207,6 +222,8 @@ class NexusDesktop(QWidget):
             if not self.configure_dns():
                 return
         self.retry.stop()
+        self.allow_input.setEnabled(False)
+        self.allow_files.setEnabled(False)
         self.dns_button.setEnabled(False)
         self.logs.clear()
 
@@ -221,6 +238,8 @@ class NexusDesktop(QWidget):
 
         environment.insert("NEXUS_MANAGEMENT_TOKEN", self.management_token)
 
+        environment.insert("NEXUS_INPUT", "1" if self.allow_input.isChecked() else "0")
+        environment.insert("NEXUS_FILES", "1" if self.allow_files.isChecked() else "0")
         self.server.setProcessEnvironment(environment)
 
         self.server.start(sys.executable, ["-u", str(BASE_DIR / "start_nexus.py")])
@@ -440,6 +459,8 @@ class NexusDesktop(QWidget):
             self.retry.start(self.retry_delay)
             self.retry_delay = min(60000, self.retry_delay * 2)
             return
+        self.allow_input.setEnabled(True)
+        self.allow_files.setEnabled(True)
         self.dns_button.setEnabled(True)
 
         self.status.setText("Server Offline")

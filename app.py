@@ -18,6 +18,7 @@ import os
 import secrets
 import config
 
+from controllers.tools_api import create_tools
 from controllers.pairing import PairingManager
 from controllers.network import get_network_info
 from controllers.system import get_system_stats
@@ -82,6 +83,7 @@ def csrf_token():
 
 
 app.jinja_env.globals["csrf_token"] = csrf_token
+app.register_blueprint(create_tools(authenticated, csrf_token))
 
 
 def validate_csrf():

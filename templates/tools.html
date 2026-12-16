@@ -1,0 +1,25 @@
+<div id="remote" hidden>
+  <small>Slide to move · Tap to click · Two fingers to scroll</small>
+  <div id="pad" aria-label="Touchpad">{{icon('touchpad')}}<b>Touchpad</b></div>
+  <div class="row"><button data-key="click">Left click</button><button data-key="secondary">Right click</button></div>
+  <p>Focus a text field on your PC first.</p>
+  <form id="typeForm" class="row"><input id="typed" autocomplete="off" autocapitalize="off" maxlength="512" aria-label="Text to type" placeholder="Type on your PC" required><button>Send</button></form>
+  <div class="row">{% for key,label in [('left','←'),('right','→'),('back','⌫'),('space','Space'),('enter','Enter'),('escape','Esc')] %}<button data-key="{{key}}">{{label}}</button>{% endfor %}</div>
+  <small id="remoteStatus" role="status"></small>
+</div>
+<div id="files" hidden>
+  <b>Send to PC</b><p>Photos, videos, audio, documents or ZIP · Up to 50 MB</p>
+  <form id="upload"><input type="file" required aria-label="Choose a file"><button>Send to Inbox</button></form>
+  <p id="transferStatus" role="status"></p>
+  <div class="row"><b>From PC</b><button id="reloadFiles">Refresh</button></div>
+  <div id="outbox"></div>
+</div>
+<div id="spaces" hidden>
+  <small>Open a group of apps with one tap. Saved in this browser.</small>
+  <div id="savedSpaces"></div>
+  <form id="createSpace">
+    <input id="spaceName" placeholder="New workspace name" aria-label="Workspace name" maxlength="32" required>
+    <div class="choices">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div>
+    <button>Save workspace</button>
+  </form>
+</div>

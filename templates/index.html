@@ -10,6 +10,7 @@
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
 <link rel="stylesheet" href="/static/css/dashboard.css">
+<link rel="stylesheet" href="/static/css/tools.css">
 </head>
 <body>
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/dashboard.svg#{{name}}"/></svg>{% endmacro %}
@@ -36,6 +37,11 @@
 <article id="{{id}}"><i>{{icon(ico)}}</i><div>{{title}}<b>—</b><small>Waiting for data</small></div><canvas aria-hidden="true"></canvas></article>
 {% endfor %}
 </section>
+<div id="toolstrip">
+{% for key,ico,label in [('remote','touchpad','Remote'),('files','folder-sync','Files'),('spaces','layers','Workspaces')] %}
+<button data-open="{{key}}">{{icon(ico)}}{{label}}</button>
+{% endfor %}
+</div>
 <div class="grid">
 <section id="media">{{heading('audio-lines','Media Control')}}
 <div class="album"><i>{{icon('music-2')}}</i><div><b>System Audio</b><small id="sound">Connecting…</small></div></div>
@@ -59,6 +65,7 @@
 </div>
 </main>
 <dialog aria-labelledby="title"><div class="top"><h2 id="title"></h2>{{tool('x','Close','id="close"')}}</div>
+{% include "tools.html" %}
 <div id="allapps" hidden>{{launcher(apps)}}</div>
 <div id="stats" hidden><p id="details"></p><canvas></canvas><p>CPU (blue), busiest GPU engine (green), RAM (purple) and storage (orange) utilization over the last 60 samples. Network traffic (cyan) scales to its own peak.</p></div>
 <div id="screens" hidden><p>Change Windows projection mode</p><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
@@ -70,4 +77,5 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
+<script src="/static/js/tools.js"></script>
 </body></html>

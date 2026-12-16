@@ -31,6 +31,7 @@ async function api(path, fields) {
   return data;
 }
 const titles = {
+  remote: "Remote input", files: "File sharing", spaces: "Workspaces",
   allapps: "Applications",
   stats: "System Monitor",
   screens: "Display mode",

@@ -46,7 +46,15 @@ The default local HTTPS mode uses Caddy’s private certificate authority. If th
 
 ### Unreleased
 
-Add changes here as they land. Group them under **Added**, **Changed** or **Fixed**. When publishing a release, move the entries under a dated version heading.
+### 2.0.0 beta 1 · Local preview
+
+Start with the server stopped. On the PC, enable remote input or file sharing, then start the server. Each permission applies to all paired devices and resets when the desktop application exits. Stop the server to change permissions. Use only on a trusted network.
+
+- **Remote** · Swipe to move, tap to click or scroll with two fingers. Focus a field on the PC before sending text. Avoid sending passwords.
+- **Files** · Open the transfer folder in NEXUS Control. Uploads go to Inbox. Put files to share in Outbox, then refresh on the phone. Up to 50 MB per file and 1 GB total Inbox space. Duplicate names are rejected. Check received files before opening them.
+- **Workspaces** · Save groups of up to six listed applications per browser. Tap a workspace to launch the group. The Development and Study examples can be removed.
+
+This preview uses the same local database and HTTPS setup as v1. Quit v1 before starting v2. The v1 installer remains separate.
 
 ### 1.0.0 · Local build
 
