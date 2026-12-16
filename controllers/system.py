@@ -1,5 +1,7 @@
 import psutil
 import os
+import socket
+import time
 
 
 def get_system_stats():
@@ -11,7 +13,12 @@ def get_system_stats():
 
     battery = psutil.sensors_battery()
 
+    traffic = psutil.net_io_counters()
+
     return {
+        "host": socket.gethostname(),
+        "network_bytes": traffic.bytes_sent + traffic.bytes_recv,
+        "sample_time": time.monotonic(),
         "cpu": cpu,
         "ram": ram.percent,
         "ram_used": round(ram.used / (1024**3), 2),

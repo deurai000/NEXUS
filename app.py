@@ -187,6 +187,25 @@ def system_stats():
     return jsonify(get_system_stats())
 
 
+@app.post("/api/power")
+def power_control():
+    if not authenticated():
+        return jsonify(error="Unauthorized"), 401
+    validate_csrf()
+    action = request.form.get("action")
+    if not action or action != request.form.get("confirm"):
+        return jsonify(error="Confirmation required"), 400
+
+    from controllers.power import request_power
+    try:
+        request_power(action)
+    except ValueError:
+        return jsonify(error="Unknown power action"), 400
+    except OSError:
+        return jsonify(error="Windows declined the power request"), 503
+    return jsonify(success=True, message="Power request sent")
+
+
 # Application launcher API
 @app.route("/api/launch", methods=["POST"])
 def launch():
