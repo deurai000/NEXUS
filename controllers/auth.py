@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import secrets
 import hashlib
 import time
@@ -14,7 +15,7 @@ REMEMBER_DAYS = 30
 def initialize_database():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS devices (
@@ -44,7 +45,7 @@ def authorize_device(device_name, remember=True):
 
     expires = now + duration
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute(
             """
             INSERT INTO devices (
@@ -69,7 +70,7 @@ def validate_device(token):
     now = int(time.time())
     token_hash = hash_token(token)
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
 
         result = conn.execute(
             """
@@ -104,19 +105,19 @@ def revoke_token(token):
     if not token:
         return
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute("DELETE FROM devices WHERE token_hash = ?", (hash_token(token),))
 
 
 def revoke_device(device_id):
-    with sqlite3.connect(DB_PATH) as conn:
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute("DELETE FROM devices WHERE id = ?", (device_id,))
 
 
 def get_devices():
     now = int(time.time())
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.row_factory = sqlite3.Row
 
         rows = conn.execute(

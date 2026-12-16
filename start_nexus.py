@@ -1,4 +1,5 @@
 import sys
+from controllers import trusted
 import shutil
 import subprocess
 import socket
@@ -22,6 +23,8 @@ REQUIRED_PORTS = {
 def check_ports():
 
     for port, service in REQUIRED_PORTS.items():
+        if port == 2019 and trusted.hostname():
+            continue
 
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
 
@@ -64,7 +67,7 @@ def configure_caddy():
     ip = network["ip"]
 
     if not ip:
-        raise RuntimeError("No network connection detected.")
+        raise ConnectionError("No network connection detected.")
 
     config = f"""
 {{
@@ -79,6 +82,9 @@ https://{ip}:8443, https://nexus.local:8443 {{
     reverse_proxy 127.0.0.1:5000
 }}
 """
+
+    if trusted.hostname():
+        config = trusted.caddy_config(ip)
 
     caddyfile = BASE_DIR / "Caddyfile"
 
@@ -139,7 +145,10 @@ def start_nexus():
 
         print("Checking NEXUS requirements...", flush=True)
 
-        caddy = shutil.which("caddy")
+        secure = trusted.hostname()
+        caddy = str(trusted.CADDY) if secure or trusted.CADDY.is_file() else shutil.which("caddy")
+        if secure and not trusted.CADDY.is_file():
+            raise RuntimeError("DuckDNS Caddy build missing in data/.")
 
         if not caddy:
             raise RuntimeError("Caddy was not found.")
@@ -150,6 +159,7 @@ def start_nexus():
 
         network = configure_caddy()
 
+        proxy_env = trusted.proxy_environment(network["ip"]) if secure else None
         print("Starting Flask backend...", flush=True)
 
         backend = subprocess.Popen([sys.executable, "-u", "app.py"], cwd=BASE_DIR)
@@ -161,12 +171,17 @@ def start_nexus():
         proxy = subprocess.Popen(
             [caddy, "run", "--config", "Caddyfile", "--adapter", "caddyfile"],
             cwd=BASE_DIR,
+            env=proxy_env,
+            stdout=subprocess.DEVNULL if secure else None,
+            stderr=subprocess.DEVNULL if secure else None,
         )
 
-        wait_for_port(proxy, 8443, "Caddy")
-
-        discovery = NexusDiscovery()
-        discovery.start(network["ip"])
+        if secure:
+            trusted.wait_trusted(proxy, network["ip"])
+        else:
+            wait_for_port(proxy, 8443, "Caddy")
+            discovery = NexusDiscovery()
+            discovery.start(network["ip"])
 
         current_ip = network["ip"]
 
@@ -194,6 +209,9 @@ def start_nexus():
 
             new_network = get_network_info()
             new_ip = new_network["ip"]
+
+            if new_ip != current_ip and (secure or not new_ip):
+                raise ConnectionError("Network changed. Refreshing the connection.")
 
             if new_ip and new_ip != current_ip:
 
@@ -229,6 +247,10 @@ def start_nexus():
                     print("Network reload failed. Retrying...", flush=True)
 
             time.sleep(2)
+
+    except ConnectionError as error:
+        print(f"NEXUS: {error}", flush=True)
+        return 75
 
     except KeyboardInterrupt:
 

@@ -12,6 +12,8 @@ function notify(message) {
 }
 async function api(path, fields) {
   const options = { cache: "no-store", signal: AbortSignal.timeout(10000) };
+  if (fields && disconnected)
+    throw Error("PC unavailable. Wait for reconnection.");
   if (fields) {
     options.method = "POST";
     options.body = new URLSearchParams({
@@ -103,8 +105,9 @@ try {
 } catch {}
 $("#custom").onchange = save;
 
-const series = { cpu: [], net: [], ram: [], storage: [] };
+const series = { cpu: [], gpu: [], net: [], ram: [], storage: [] };
 function chart(canvas, keys) {
+  if (!canvas) return;
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
   if (!w || !h) return;
@@ -116,7 +119,7 @@ function chart(canvas, keys) {
   for (const key of keys) {
     const points = series[key];
     if (!points.length) continue;
-    const color = getComputedStyle($("#" + key))
+    const color = getComputedStyle($(".plot ." + key))
       .getPropertyValue("--c")
       .trim();
     const peak = key === "net" ? Math.max(0.01, ...points) * 1.1 : 100;
@@ -155,7 +158,8 @@ function redraw() {
 }
 window.addEventListener("resize", redraw);
 save();
-let previous;
+let previous,
+  disconnected = false;
 async function system() {
   const state = $("#state");
   try {
@@ -168,6 +172,13 @@ async function system() {
             (data.network_bytes - previous.network_bytes) / elapsed / 1e6,
           )
         : null;
+    if (disconnected) {
+      disconnected = false;
+      $("#offline").hidden = true;
+      for (const points of Object.values(series)) points.length = 0;
+      screens();
+      notify("Reconnected");
+    }
     previous = data;
     state.textContent = "Connected to";
     state.style.setProperty("--c", "#30e079");
@@ -186,7 +197,12 @@ async function system() {
           (data.charging ? " · Plugged in" : ""));
     for (const key in series) {
       const v = key === "net" ? net : data[key];
-      if (v === null) continue;
+      if (!Number.isFinite(v)) {
+        series[key].length = 0;
+        $("#val-" + key).textContent = "—";
+        if (key !== "net") $("#" + key + " b").textContent = "—";
+        continue;
+      }
       const points = series[key];
       points.push(v);
       if (points.length > 60) points.shift();
@@ -196,11 +212,12 @@ async function system() {
             ? Math.round(v * 1000) + " KB"
             : Number(v.toFixed(1)) + " MB"
           : Math.round(v) + "%";
-      $("#" + key + " b").textContent = label;
+      if (key !== "net") $("#" + key + " b").textContent = label;
       $("#val-" + key).textContent = label + (key === "net" ? "/s" : "");
     }
     $("#cpu small").textContent = data.cpu_threads + " threads";
-    $("#net small").textContent = "Total per second";
+    $("#gpu small").textContent =
+      data.gpu == null ? "Awaiting counters" : "Busiest engine";
     for (const id of ["ram", "storage"])
       $("#" + id + " small").textContent =
         Number(data[id + "_used"].toFixed(1)) +
@@ -209,6 +226,8 @@ async function system() {
         " GB";
     redraw();
   } catch {
+    disconnected = true;
+    $("#offline").hidden = false;
     previous = null;
     state.textContent = "Disconnected";
     state.style.setProperty("--c", "#ff7777");
@@ -378,9 +397,24 @@ for (const b of all("[data-power]"))
     };
     openPanel("confirm");
   };
+let timer,
+  pending = false,
+  delay = 2000;
 async function poll() {
-  if (!document.hidden) await Promise.all([system(), readAudio()]);
-  setTimeout(poll, 2000);
+  if (pending) return;
+  clearTimeout(timer);
+  if (document.hidden) return;
+  pending = true;
+  try {
+    await Promise.all([system(), readAudio()]);
+  } finally {
+    pending = false;
+    delay = disconnected ? Math.min(delay * 1.5, 15000) : 2000;
+    timer = setTimeout(poll, delay);
+  }
 }
+window.addEventListener("online", poll);
+document.addEventListener("visibilitychange", poll);
+window.addEventListener("pageshow", poll);
 screens();
 poll();

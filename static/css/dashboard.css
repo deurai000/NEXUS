@@ -249,6 +249,10 @@ article {
 }
 #net,
 .net {
+  --c: #22dfed;
+}
+#gpu,
+.gpu {
   --c: #3ce871;
 }
 #ram,
@@ -500,7 +504,7 @@ output {
   align-items: center;
   font-size: 0.89em;
   gap: 0.4em;
-  padding: 0.91em 0;
+  padding: 0.63em 0;
   border-bottom: 1px solid #ffffff0a;
 }
 .plot p:before {
@@ -820,5 +824,19 @@ dialog form,
   }
   .apps button {
     font-size: 0.82em;
+  }
+}
+#toast {
+  pointer-events: none;
+}
+#offline {
+  color: #ffb79f;
+}
+@media (max-width: 480px) {
+  header:has(#offline:not([hidden])) .pc {
+    display: none;
+  }
+  #offline {
+    font-size: 0.85em;
   }
 }

@@ -10,3 +10,4 @@ config.py
 /Caddyfile
 *_backup.py
 *.key
+dist/

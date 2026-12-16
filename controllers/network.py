@@ -1,4 +1,5 @@
 import socket
+from controllers.trusted import hostname
 
 
 def get_local_ip():
@@ -14,9 +15,10 @@ def get_local_ip():
 def get_network_info():
     ip = get_local_ip()
 
+    host = hostname() or "nexus.local"
     return {
         "ip": ip,
         "hostname": socket.gethostname(),
         "port": 8443,
-        "url": "https://nexus.local:8443/" if ip else None,
+        "url": f"https://{host}:8443/" if ip else None,
     }

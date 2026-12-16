@@ -1,4 +1,5 @@
 import psutil
+from controllers.gpu import monitor
 import os
 import socket
 import time
@@ -20,6 +21,7 @@ def get_system_stats():
         "network_bytes": traffic.bytes_sent + traffic.bytes_recv,
         "sample_time": time.monotonic(),
         "cpu": cpu,
+        "gpu": monitor.read(),
         "ram": ram.percent,
         "ram_used": round(ram.used / (1024**3), 2),
         "ram_total": round(ram.total / (1024**3), 2),
