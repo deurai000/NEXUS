@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from PIL import Image, ImageDraw
 
 ICON_DIR = Path(__file__).resolve().parent / "static" / "icons"

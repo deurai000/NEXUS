@@ -1,7 +1,9 @@
 import os
 import unittest
 from unittest.mock import patch
+
 from flask import Flask
+
 from controllers import remote, sharing, tools_api
 
 

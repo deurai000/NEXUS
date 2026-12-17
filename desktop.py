@@ -1,29 +1,33 @@
-import sys
-import os
-from controllers import trusted, startup, exchange
-import secrets
 import json
-import urllib.request
-import qrcode
+import os
+import secrets
 import subprocess
-
-from pathlib import Path
+import sys
+import urllib.request
 from io import BytesIO
+from pathlib import Path
 from urllib.parse import urlencode
 
-from PySide6.QtCore import Qt, QProcess, QProcessEnvironment, QTimer
-from PySide6.QtGui import QPixmap, QIcon
-
+import qrcode
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QInputDialog, QLineEdit, QMenu, QSystemTrayIcon, QCheckBox,
-    QWidget,
-    QLabel,
-    QPushButton,
-    QVBoxLayout,
-    QPlainTextEdit,
+    QApplication,
+    QCheckBox,
     QDialog,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMenu,
     QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QSystemTrayIcon,
+    QVBoxLayout,
+    QWidget,
 )
+
+from controllers import exchange, startup, trusted
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -33,7 +37,7 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 4.0.0")
+        self.setWindowTitle("NEXUS Control · 4.1.0")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)

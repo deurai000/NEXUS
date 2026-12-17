@@ -1,8 +1,10 @@
-import psutil
-from controllers.gpu import monitor
 import os
 import socket
 import time
+
+import psutil
+
+from controllers.gpu import monitor
 
 
 def get_system_stats():

@@ -1,48 +1,45 @@
-from flask import (
-    Flask,
-    render_template,
-    request,
-    redirect,
-    url_for,
-    session,
-    jsonify,
-    abort,
-    make_response,
-)
-
-from waitress import serve
-from datetime import datetime, timedelta
-from werkzeug.middleware.proxy_fix import ProxyFix
-
 import os
 import secrets
+import socket
+from datetime import datetime, timedelta
+
+from flask import (
+    Flask,
+    abort,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from waitress import serve
+from werkzeug.middleware.proxy_fix import ProxyFix
+
 import config
-
-from controllers import screen, routines
-from controllers.tools_api import create_tools
-from controllers.pairing import PairingManager
-from controllers.network import get_network_info
-from controllers.system import get_system_stats
+from controllers import routines, screen
 from controllers.applications import launch_application
-from controllers.media import get_audio_status, control_media
-
-from controllers.display import get_display_status, change_display_mode
+from controllers.auth import (
+    REMEMBER_DAYS,
+    authorize_device,
+    get_devices,
+    initialize_database,
+    revoke_device,
+    revoke_token,
+    validate_device,
+)
+from controllers.display import change_display_mode, get_display_status
+from controllers.media import control_media, get_audio_status
+from controllers.network import get_network_info
+from controllers.pairing import PairingManager
+from controllers.system import get_system_stats
+from controllers.tools_api import create_tools
 from controllers.windows import (
+    control_window,
     get_brightness_status,
     set_monitor_brightness,
-    control_window,
 )
-
-from controllers.auth import (
-    authorize_device,
-    validate_device,
-    revoke_token,
-    revoke_device,
-    get_devices,
-    REMEMBER_DAYS,
-)
-
-from controllers.auth import initialize_database
 
 initialize_database()
 
@@ -110,13 +107,36 @@ def security_headers(response):
     return response
 
 
-# Dashboard
-@app.route("/")
-def home():
+PAGES = {
+    "home": ("/", "house", "Home"),
+    "allapps": ("/applications", "grid-2x2", "Applications"),
+    "stats": ("/monitor", "monitor-activity", "System Monitor"),
+    "remote": ("/remote", "touchpad", "Remote"),
+    "audio": ("/media", "radio", "Media"),
+    "files": ("/files", "folder-sync", "Files"),
+    "screens": ("/displays", "monitor", "Displays"),
+    "window": ("/windows", "panels-top-left", "Windows"),
+    "spaces": ("/workspaces", "layers", "Workspaces"),
+    "power": ("/power", "power", "PC Controls"),
+    "settings": ("/settings", "settings", "Settings"),
+}
+
+
+def home(page="home"):
     if not authenticated():
         return redirect(url_for("pairing_page"))
+    return render_template("index.html", pages=PAGES, page=page, host=socket.gethostname())
 
-    return render_template("index.html")
+
+for key, (path, _, _) in PAGES.items():
+    app.add_url_rule(path, key, home, defaults={"page": key})
+
+
+@app.get("/api/connection")
+def connection():
+    if not authenticated():
+        return jsonify(error="Pairing required"), 401
+    return jsonify(connected=True)
 
 
 # Device pairing replaces the traditional password login.
@@ -592,9 +612,6 @@ if __name__ == "__main__":
     print("       NEXUS COMMAND CENTER")
     print("=" * 40)
 
-    from controllers.auth import initialize_database
-
-    initialize_database()
     print("Device authorization enabled (pairing-only).")
     print("NEXUS server started successfully.")
     print("Backend: http://127.0.0.1:5000")

@@ -1,9 +1,8 @@
-import sqlite3
-from contextlib import closing
-import secrets
 import hashlib
+import secrets
+import sqlite3
 import time
-
+from contextlib import closing
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent

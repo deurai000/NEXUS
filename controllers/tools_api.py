@@ -1,9 +1,11 @@
 import os
 import secrets
 from urllib.parse import unquote
-from flask import Blueprint, abort, jsonify, request, send_file
-from . import exchange, remote, sharing
+
 import pywintypes
+from flask import Blueprint, abort, jsonify, request, send_file
+
+from . import exchange, remote, sharing
 from .applications import APPLICATIONS, WEBSITES, launch_application
 
 

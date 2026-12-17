@@ -5,40 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="theme-color" content="#090b15">
-<title>NEXUS · PC Controller</title>
+<title>{{pages[page][2]}} · NEXUS</title>
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
 <link rel="stylesheet" href="/static/css/dashboard.css">
 <link rel="stylesheet" href="/static/css/tools.css">
-<link rel="stylesheet" href="/static/css/studio.css">
-<link rel="stylesheet" href="/static/css/automation.css">
+<link rel="stylesheet" href="/static/css/pages.css">
 </head>
-<body>
+<body data-page="{{page}}">
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/dashboard.svg#{{name}}"/></svg>{% endmacro %}
 {% macro tool(name,label,attrs='') %}<button class="tool" title="{{label}}" aria-label="{{label}}" {{attrs|safe}}>{{icon(name)}}</button>{% endmacro %}
 {% set apps=[('chrome','Chrome','globe'),('vscode','VS Code','code-xml'),('terminal','Terminal','terminal'),('explorer','Explorer','folder'),('github','GitHub','git-branch'),('xampp','XAMPP','network'),('notepad','Notepad','notebook-pen'),('taskmanager','Tasks','activity'),('calculator','Calculator','calculator'),('chatgpt','ChatGPT','messages-square'),('phpmyadmin','phpMyAdmin','database')] %}
 {% macro launcher(items) %}<div class="apps">{% for id,label,ico in items %}<button data-app="{{id}}"><i>{{icon(ico)}}</i>{{label}}</button>{% endfor %}</div>{% endmacro %}
-{% set widgets=[('media','Media Control'),('apps','Quick Launch'),('monitor','System Monitor'),('displays','Displays'),('quickSpaces','Workspaces'),('power','PC Controls'),('shortcuts','Shortcuts')] %}
 {% macro heading(ico,label,target='') %}<h2>{{icon(ico)}}{{label}}{% if target %}{{tool('arrow-right','Open '+label,'data-open="'+target+'"')}}{% endif %}</h2>{% endmacro %}
-<aside id="sidebar">
+<aside id="sidebar" inert aria-label="Navigation">
 <div class="brand"><svg viewBox="0 0 64 60" aria-hidden="true"><defs><linearGradient id="n" x2="0.4" y2="1"><stop stop-color="#ee83ff"/><stop offset=".5" stop-color="#9950ff"/><stop offset="1" stop-color="#5442e8"/></linearGradient></defs><path fill="url(#n)" d="M3 53 12 10Q14 2 22 3L43 32 49 4H62L53 49Q51 57 43 56L22 27 16 55Z"/><path fill="#381481" d="M22 27 16 55H3L8 31ZM43 32 49 4H62L57 27Z" opacity=".44"/></svg><div><b>NEXUS</b>PC Controller</div></div>
-{% set pages=[('home','house','Home'),('remote','touchpad','Remote'),('files','folder-sync','Files'),('spaces','layers','Workspaces'),('automation','calendar-clock','Automations'),('computers','monitor-pc','My PCs'),('screen','monitor-play','Live Screen'),('allapps','grid-2x2','Applications'),('stats','monitor-activity','System Monitor'),('audio','radio','Media'),('screens','monitor','Displays'),('window','panels-top-left','Windows'),('custom','blocks','Widget Studio'),('settings','settings','Settings')] %}
-<nav>{% for id,ico,label in pages %}<button data-open="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}
-</nav>
-<div class="connection"><span id="state">Connecting…</span><strong id="host">My PC</strong><div>{{icon('wifi')}}{{tool('power','PC controls','data-open="power"')}}</div></div>
+
+<nav>{% for id,(path,ico,label) in pages.items() %}
+  <a href="{{path}}" data-route="{{id}}" {% if page==id %}class="active" aria-current="page"{% endif %}>{{icon(ico)}}{{label}}</a>
+{% endfor %}</nav>
 </aside>
+<div id="shade" hidden></div>
 <main>
-<header>{{tool('menu','Navigation','id="menu"')}}<h1>Home</h1><small id="offline" hidden>Reconnecting…</small><span>NEXUS · PC Controller</span>
-{{tool('circle-help','Dashboard help','data-open="help"')}}<button class="pc" data-open="computers">{{icon('monitor')}}My PCs{{icon('chevron-down')}}</button></header>
-<div class="content" id="home">
-<section class="metrics">
-{% for id,ico,title in [('cpu','cpu','CPU'),('gpu','cpu','GPU'),('ram','memory-stick','RAM'),('storage','hard-drive','Storage')] %}
-<article id="{{id}}"><i>{{icon(ico)}}</i><div>{{title}}<b>—</b><small>Waiting for data</small></div><canvas aria-hidden="true"></canvas></article>
-{% endfor %}
-</section>
-<div class="grid" id="cards">
-<section id="media">{{heading('audio-lines','Media Control','audio')}}
+<header>{{tool('menu','Navigation','id="menu" aria-controls="sidebar" aria-expanded="false"')}}<h1>{{pages[page][2]}}</h1><small id="offline" hidden>Reconnecting…</small></header>
+{% if page == 'home' %}
+<div id="home">
+  <time id="clock"></time>
+  <div id="date"></div>
+  <a id="weather" href="/settings">Set weather location</a>
+</div>
+<div id="status"><a href="/power" aria-label="PC controls">{{icon('power')}}</a><span id="state" role="status">Connecting…</span></div>
+{% else %}
+<div id="pages">
+{% if page == 'audio' %}
+<div id="audio"><section id="media">{{heading('audio-lines','Media Control')}}
 <div class="album"><i>{{icon('music-2')}}</i><div><b>System Audio</b><small id="sound">Connecting…</small></div></div>
 <div class="transport">
 {% for action,ico,label in [('volume_down','volume-1','Volume down'),('previous','skip-back','Previous'),('play_pause','play','Play or pause'),('next','skip-forward','Next'),('stop','square','Stop'),('volume_up','volume-2','Volume up')] %}
@@ -46,40 +47,46 @@
 {% endfor %}</div>
 <div class="slider">{{tool('volume-2','Mute or unmute','data-media="mute"')}}<input type="range" id="volume" min="0" max="100" aria-label="Volume" disabled value="0"><output>—</output></div>
 </section>
-<section id="apps">{{heading('rocket','Quick Launch','allapps')}}{{launcher(apps[:8])}}</section>
-<section id="monitor">{{heading('activity','System Monitor','stats')}}<div class="plot"><canvas aria-label="Recent usage history"></canvas><div>{% for id,label in [('cpu','CPU'),('gpu','GPU'),('ram','RAM'),('storage','Disk'),('net','Net')] %}<p class="{{id}}">{{label}}<b id="val-{{id}}">—</b></p>{% endfor %}</div></div></section>
-<section id="displays">{{heading('monitor','Displays','screens')}}<div id="screensList">Detecting displays…</div><div id="brightness"></div></section>
-<section id="quickSpaces">{{heading('layers','Workspaces','spaces')}}<div id="quickList" class="actions"></div></section>
-<section id="power">{{heading('power','PC Controls')}}<div class="powers">
+<label>Windows audio output<select id="outputDevice"></select></label><button id="loadAudio">Refresh devices</button></div>
+{% elif page in ['remote','spaces','files'] %}
+{% include "tools.html" %}
+{% elif page == 'allapps' %}
+<div id="allapps"><div id="apps"><h2>Favorites</h2><div class="apps"></div></div><h2>Other applications</h2>{{launcher(apps)}}<details><summary>Edit favorites</summary><small>Choose up to eight apps for Favorites.</small><div class="choices" id="favorites">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div></details></div>
+{% elif page == 'stats' %}
+<div id="stats"><p id="details">Reading system information…</p>
+<div class="graphs">
+{% for id,label in [('cpu','CPU'),('gpu','GPU'),('ram','RAM'),('storage','Storage'),('net','Network'),('battery','Battery')] %}
+<button id="{{id}}" aria-pressed="false" title="Expand or restore graph">{{label}}<b id="val-{{id}}">—</b><canvas></canvas><small></small></button>
+{% endfor %}
+</div></div>
+{% elif page == 'screens' %}
+<div id="screens"><section id="displays">{{heading('monitor','Displays')}}<div id="screensList">Detecting displays…</div><div id="brightness"></div></section><p>Change Windows projection mode</p><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
+{% elif page == 'window' %}
+<div id="window"><p>Apply to the foreground window on your PC</p><div class="actions">{% for id in ['snap_left','snap_right','maximize','minimize','restore','move_left','move_right','desktop'] %}<button data-window="{{id}}">{{id|replace('_',' ')|title}}</button>{% endfor %}</div></div>
+{% elif page == 'power' %}
+<div><section id="power"><div class="powers">
 {% for id,ico,label in [('lock','lock','Lock PC'),('restart','rotate-cw','Restart'),('shutdown','power','Shut down'),('sleep','moon','Sleep')] %}
 <button data-power="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div></section>
-<section id="shortcuts">{{heading('rocket','Shortcuts','custom')}}<div class="actions" id="customLinks"></div></section>
 </div>
-<footer><svg class="waves" viewBox="0 0 900 150" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wave"><stop stop-color="#683cff" stop-opacity="0"/><stop offset=".55" stop-color="#b353ff"/><stop offset="1" stop-color="#4935ff" stop-opacity=".1"/></linearGradient></defs>{% for i in range(26) %}<path d="M0 150 Q200 {{ -85+i*9 }} 400 {{81+i*2}} T900 {{30+i*5}}" stroke="url(#wave)" fill="none" opacity="{{0.68 if i==0 else 0.13}}"/>{% endfor %}</svg>{{icon('layers')}}<div><b>Customize Your Dashboard</b><small>Arrange cards, change sizes and save layouts.</small></div><button data-open="custom">Edit widgets {{icon('arrow-right')}}</button></footer>
+{% elif page == 'settings' %}
+<div id="settings"><h2>Weather</h2>
+<form id="locationForm"><label>City<input id="city" required maxlength="80" placeholder="Search for a city"></label>
+<button>Search</button><button type="button" id="forget">Clear location</button></form>
+<p id="place" role="status"></p><div id="results"></div>
+<small>City searches and weather requests go to <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Your selection is saved on this device.</small>
+<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p>Connected to {{host}} · NEXUS 4.1.0</p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
+{% endif %}
 </div>
-<div id="pages">
-<div id="more" hidden>{% for id,ico,label in pages[4:] %}<button data-open="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div>
-<div id="audio" hidden><div id="player"></div><label>Windows audio output<select id="outputDevice"></select></label><button id="loadAudio">Refresh devices</button></div>
-{% include "tools.html" %}
-{% include "automation.html" %}
-{% include "screen.html" %}
-<div id="allapps" hidden>{{launcher(apps)}}<h2>Home favorites</h2><small>Choose up to eight apps for Quick Launch.</small><div class="choices" id="favorites">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div></div>
-<div id="stats" hidden><p id="details"></p><canvas></canvas><p>CPU (blue), busiest GPU engine (green), RAM (purple) and storage (orange) utilization over the last 60 samples. Network traffic (cyan) scales to its own peak.</p></div>
-<div id="screens" hidden><div id="displaySlot"></div><p>Change Windows projection mode</p><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
-<div id="window" hidden><p>Apply to the foreground window on your PC</p><div class="actions">{% for id in ['snap_left','snap_right','maximize','minimize','restore','move_left','move_right','desktop'] %}<button data-window="{{id}}">{{id|replace('_',' ')|title}}</button>{% endfor %}</div></div>
-{% include "studio.html" %}
-<div id="settings" hidden><h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p id="device"></p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
-</div>
+{% endif %}
 </main>
-<nav class="dock">{% for id,ico,label in pages[:4]+[('more','grid-2x2','More')] %}<button data-open="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</nav>
+<span hidden id="host">{{host}}</span>
 <dialog aria-labelledby="title"><div class="top"><h2 id="title"></h2>{{tool('x','Close','id="close"')}}</div>
-<div id="help" hidden><p>Controls affect the paired Windows PC. Media buttons control its active player. Open Applications for more shortcuts or Displays to change projection mode.</p><p>Keep NEXUS running on the PC and stay on the same network.</p></div>
 <div id="confirm" hidden><p id="warning"></p><button id="approve">Confirm</button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
+{% if page in ['remote','files','spaces','allapps','audio','settings'] %}
 <script src="/static/js/tools.js"></script>
-<script src="/static/js/studio.js"></script>
-<script src="/static/js/screen.js"></script>
-<script src="/static/js/automation.js"></script>
+{% endif %}
+{% if page in ['home','settings'] %}<script src="/static/js/weather.js"></script>{% endif %}
 </body></html>
