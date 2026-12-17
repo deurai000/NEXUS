@@ -1,90 +1,27 @@
-# NEXUS
+# NEXUS 2.0.0
 
-Control a Windows PC from a phone or tablet on the same network. Scan a QR code, approve the device on your PC, and use the dashboard in your browser.
+Control a Windows PC from a paired browser over HTTPS.
 
-**Platform** · Windows x64
+## Release notes
 
-**Desktop** · Python and PySide6
+- Home has favorite apps, quick workspaces, system readings, media, display and power controls. Widget Studio chooses visible cards.
+- Use the sidebar or Home, Remote, Files, Workspaces and More on mobile. More includes Applications, System Monitor, Media, Displays, Windows, Widget Studio and Settings.
+- Remote adds double-click, speed, drag, keyboard shortcuts and slide controls. Position the cursor first, select Drag, swipe and release to drop. Expand gives more touchpad space.
+- Files handles multiple uploads, progress, 30 recent transfers per browser, Outbox downloads and explicit clipboard text exchange. Limit 50 MB per file and 1 GB per Inbox. Rename duplicate files before uploading.
+- Workspaces save up to six apps, icons, colors, brightness, volume and launch delays per browser. Keep the page open during delayed launches. Blank levels leave current settings unchanged.
 
-**Web** · Flask, Waitress, Caddy, JavaScript and CSS
+## Windows setup
 
-## What you can do
+Quit previous instances. For a fresh x64 installation use the unsigned NEXUS-Setup-2.0.0.exe and open NEXUS from Start. Existing installations are left untouched. For a source checkout use desktop.py and the project virtual environment instead.
 
-| Dashboard area | Controls |
-| --- | --- |
-| System monitor | Check CPU, memory, storage and battery status. |
-| Quick launch | Open configured apps and websites, including VS Code, Chrome and GitHub. |
-| Media | Adjust volume, mute audio and control playback. |
-| Displays | Switch projection modes and adjust brightness on supported monitors. |
-| Windows | Snap, move, minimize, maximize or restore the active window. |
-| Devices | Review paired devices and revoke access. |
+Configure DuckDNS HTTPS with your own hostname and token if needed. DNS publishes the private IP and certificate hostname. Local certificate mode requires trusting the local Caddy root. Keep port forwarding off.
 
-## Run from source
+Enable only needed mouse and keyboard, file and clipboard permissions before starting the server. They apply to all paired devices, can be changed after stopping the server and reset on desktop app exit. Clipboard access can expose sensitive text. Use only on a trusted network and approve only recognized devices.
 
-Use **64-bit Python 3.13** and **Caddy** on Windows. For local HTTPS, make sure `caddy.exe` is on your PATH. Open PowerShell in the project folder.
+Start Server, wait for Server Online and choose Pair New Device. Scan the QR code and approve the matching request. Use the PC transfer folder to access Inbox and Outbox. Verify received files before opening. Quit NEXUS from the Windows tray to stop it.
 
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip install PySide6-Essentials Pillow qrcode
-if (!(Test-Path config.py)) { Copy-Item config.example.py config.py }
-.\.venv\Scripts\python.exe desktop.py
-```
+## Development
 
-The separate desktop dependency command covers earlier checkouts. For subsequent launches, run only the last line.
+Use Python 3.13 x64. Install requirements.txt in a virtual environment. Copy config.example.py to config.py on first setup. Put a Windows Caddy build with github.com/caddy-dns/duckdns in data/caddy-duckdns.exe. Run python desktop.py. Use python -m unittest discover -s tests and python build_windows.py with the .NET Framework compiler.
 
-### Pair your phone
-
-1. Connect the PC and phone to the same trusted network.
-2. In NEXUS Control, click **Start Server** and wait for **Server Online**.
-3. Click **Pair New Device** and scan the QR code with your phone.
-4. Name the device, then approve the matching request on your PC.
-
-The default local HTTPS mode uses Caddy’s private certificate authority. If the browser displays a certificate warning, verify the certificate source before proceeding. Keep router port forwarding off. Only approve devices you recognize.
-
-## Version notes
-
-### Unreleased
-
-### 2.0.0 beta 1 · Local preview
-
-Start with the server stopped. On the PC, enable remote input or file sharing, then start the server. Each permission applies to all paired devices and resets when the desktop application exits. Stop the server to change permissions. Use only on a trusted network.
-
-- **Remote** · Swipe to move, tap to click or scroll with two fingers. Focus a field on the PC before sending text. Avoid sending passwords.
-- **Files** · Open the transfer folder in NEXUS Control. Uploads go to Inbox. Put files to share in Outbox, then refresh on the phone. Up to 50 MB per file and 1 GB total Inbox space. Duplicate names are rejected. Check received files before opening them.
-- **Workspaces** · Save groups of up to six listed applications per browser. Tap a workspace to launch the group. The Development and Study examples can be removed.
-
-This preview uses the same local database and HTTPS setup as v1. Quit v1 before starting v2. The v1 installer remains separate.
-
-### 1.0.0 · Local build
-
-The Windows build includes the redesigned dashboard, live GPU and network readings, widget visibility settings, confirmed power controls, automatic reconnection, DuckDNS HTTPS, tray controls and optional startup at sign-in.
-
-**Availability** The v1.0.0 source changes and installer are currently local. The GitHub checkout contains the earlier controller. The following instructions apply to the v1.0.0 build.
-
-### Windows setup for v1.0.0
-
-- Run `NEXUS-Setup-1.0.0.exe` and open NEXUS from Start. The unsigned build installs under `%LOCALAPPDATA%\Programs\NEXUS`. Run one copy at a time to avoid port conflicts.
-- For trusted HTTPS, choose **Configure DuckDNS HTTPS** before starting the server. Enter your own hostname and token in the desktop app. Windows encrypts the token for your account. The hostname and private IP are published in DNS. Some routers filter private DNS answers.
-- Closing the window hides it in the system tray. Choose **Quit NEXUS** from the tray menu to exit. Enable automatic startup only if you want the server to start at Windows sign-in.
-- To remove the installed copy, disable startup, quit NEXUS, then remove its installation folder and Start menu shortcut. Removing the data folder clears pairing records and saved settings.
-
-### Developer checks for v1.0.0
-
-For a source build, place a Windows amd64 Caddy build with the DuckDNS module in `data/caddy-duckdns.exe`. Run the following commands with the virtual environment set up. The installer build uses the .NET Framework compiler.
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests
-.\.venv\Scripts\python.exe build_windows.py
-```
-
-**Verification** Ten automated tests passed. Chrome and WebKit checks covered desktop and mobile layouts. Physical iPhone acceptance testing remains open.
-
-- [ ] Pair in Safari and check live readings.
-- [ ] Test playback, volume, launching Calculator, window snapping and supported brightness controls.
-- [ ] Verify widget settings persist and the dashboard reconnects after a Wi-Fi interruption.
-- [ ] Cancel each power action and verify that unpairing removes access.
-
-## Keep local data private
-
-Keep tokens, pairing QR codes, private keys, `config.py`, the device database and the `data/` folder out of commits and screenshots.
+Keep data, keys and tokens out of Git. Verify real iPhone input, transfers, audio and reconnection before wider distribution.

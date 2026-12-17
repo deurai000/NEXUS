@@ -2,7 +2,8 @@ import os
 import secrets
 from urllib.parse import unquote
 from flask import Blueprint, abort, jsonify, request, send_file
-from . import exchange, remote
+from . import exchange, remote, sharing
+import pywintypes
 from .applications import APPLICATIONS, WEBSITES, launch_application
 
 
@@ -18,8 +19,9 @@ def create_tools(authenticated, csrf_token):
             if not supplied.isascii() or not secrets.compare_digest(supplied, csrf_token()):
                 abort(403)
         capability = request.endpoint.split(".")[-1]
-        if capability in ("input", "files", "download"):
-            flag = "INPUT" if capability == "input" else "FILES"
+        flag = {"input": "INPUT", "files": "FILES", "download": "FILES",
+                "clipboard": "CLIPBOARD"}.get(capability)
+        if flag:
             if os.environ.get("NEXUS_" + flag) != "1":
                 return jsonify(error="Enable this control on the PC before starting the server."), 403
 
@@ -27,6 +29,20 @@ def create_tools(authenticated, csrf_token):
     def invalid(error):
         return jsonify(error=str(error)), 400
 
+    @tools.get("/permissions")
+    def permissions():
+        return jsonify({key: os.environ.get("NEXUS_" + key.upper()) == "1"
+                        for key in ("input", "files", "clipboard")})
+
+    @tools.post("/clipboard")
+    def clipboard():
+        return jsonify(text=sharing.exchange_text(request.form.get("action"), request.form.get("text", "")))
+
+    @tools.route("/outputs", methods=["GET","POST"])
+    def outputs():
+        return jsonify(sharing.outputs(request.form.get("device") if request.method == "POST" else None))
+
+    @tools.errorhandler(pywintypes.error)
     @tools.errorhandler(OSError)
     def unavailable(error):
         return jsonify(error="Windows could not complete this action."), 409

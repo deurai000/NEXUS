@@ -33,7 +33,7 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 2.0.0 beta 1")
+        self.setWindowTitle("NEXUS Control · 2.0.0")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)
@@ -93,10 +93,11 @@ class NexusDesktop(QWidget):
         self.autostart.clicked.connect(self.toggle_startup)
         layout.addWidget(self.autostart)
         self.allow_input = QCheckBox("Allow paired devices to control mouse and keyboard")
+        self.allow_clipboard = QCheckBox("Allow paired devices to read and replace clipboard text")
         self.allow_files = QCheckBox("Allow paired devices to send files and read Outbox")
         self.transfer_button = QPushButton("Open Inbox and Outbox folder")
         self.transfer_button.clicked.connect(self.open_transfer)
-        for control in (self.allow_input, self.allow_files, self.transfer_button):
+        for control in (self.allow_input, self.allow_files, self.allow_clipboard, self.transfer_button):
             layout.addWidget(control)
         self.dns_button = QPushButton("Configure DuckDNS HTTPS")
         self.dns_button.clicked.connect(self.configure_dns)
@@ -223,6 +224,7 @@ class NexusDesktop(QWidget):
                 return
         self.retry.stop()
         self.allow_input.setEnabled(False)
+        self.allow_clipboard.setEnabled(False)
         self.allow_files.setEnabled(False)
         self.dns_button.setEnabled(False)
         self.logs.clear()
@@ -240,6 +242,7 @@ class NexusDesktop(QWidget):
 
         environment.insert("NEXUS_INPUT", "1" if self.allow_input.isChecked() else "0")
         environment.insert("NEXUS_FILES", "1" if self.allow_files.isChecked() else "0")
+        environment.insert("NEXUS_CLIPBOARD", "1" if self.allow_clipboard.isChecked() else "0")
         self.server.setProcessEnvironment(environment)
 
         self.server.start(sys.executable, ["-u", str(BASE_DIR / "start_nexus.py")])
@@ -460,6 +463,7 @@ class NexusDesktop(QWidget):
             self.retry_delay = min(60000, self.retry_delay * 2)
             return
         self.allow_input.setEnabled(True)
+        self.allow_clipboard.setEnabled(True)
         self.allow_files.setEnabled(True)
         self.dns_button.setEnabled(True)
 

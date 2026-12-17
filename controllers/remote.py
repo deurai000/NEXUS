@@ -1,6 +1,7 @@
 """Bounded touchpad actions and literal Unicode text for the interactive desktop."""
 import ctypes as ct
 import threading
+import time
 import win32api
 import win32con as vk
 
@@ -43,12 +44,54 @@ def delta(value):
     return amount
 
 
+SHORTCUTS = {
+    "copy": (vk.VK_CONTROL, ord("C")), "paste": (vk.VK_CONTROL, ord("V")),
+    "switch": (vk.VK_MENU, vk.VK_TAB), "undo": (vk.VK_CONTROL, ord("Z")),
+    "previous_slide": (vk.VK_PRIOR,), "next_slide": (vk.VK_NEXT,),
+    "present": (vk.VK_F5,), "end_show": (vk.VK_ESCAPE,),
+}
+
+
+def shortcut(keys):
+    pressed = []
+    try:
+        for key in keys:
+            win32api.keybd_event(key, 0, 0, 0)
+            pressed.append(key)
+    finally:
+        for key in reversed(pressed):
+            win32api.keybd_event(key, 0, vk.KEYEVENTF_KEYUP, 0)
+
+
+def drag(form):
+    # A complete gesture in one request prevents a dropped connection holding the mouse down.
+    dx, dy = int(form.get("x", "")), int(form.get("y", ""))
+    if max(abs(dx), abs(dy)) > 4096:
+        raise ValueError("Drag outside range")
+    x, y = win32api.GetCursorPos()
+    win32api.mouse_event(vk.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+    try:
+        for i in range(1, 13):
+            win32api.SetCursorPos((x + round(dx*i/12), y + round(dy*i/12)))
+            time.sleep(0.012)
+    finally:
+        win32api.mouse_event(vk.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+
+
 def perform(form):
     action = form.get("action")
     with lock:
         if action == "move":
             x, y = win32api.GetCursorPos()
             win32api.SetCursorPos((x + delta(form.get("x", "")), y + delta(form.get("y", ""))))
+        elif action == "drag":
+            drag(form)
+        elif action == "double":
+            for _ in range(2):
+                win32api.mouse_event(vk.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+                win32api.mouse_event(vk.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+        elif action in SHORTCUTS:
+            shortcut(SHORTCUTS[action])
         elif action == "scroll":
             win32api.mouse_event(vk.MOUSEEVENTF_WHEEL, 0, 0, delta(form.get("y", "")), 0)
         elif action in ("click", "secondary"):

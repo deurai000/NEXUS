@@ -30,42 +30,68 @@ async function api(path, fields) {
     throw Error(data.message || data.error || "Command failed");
   return data;
 }
-const titles = {
-  remote: "Remote input", files: "File sharing", spaces: "Workspaces",
-  allapps: "Applications",
-  stats: "System Monitor",
-  screens: "Display mode",
-  window: "Window Controls",
-  settings: "My PC",
-  custom: "Edit widgets",
-  help: "Dashboard help",
-  confirm: "Confirm action",
-};
+const titles = Object.fromEntries(
+  all("#sidebar nav button, .dock button").map((b) => [
+    b.dataset.open,
+    b.textContent.trim(),
+  ]),
+);
 function openPanel(id) {
   $("#sidebar").classList.remove("open");
-  if (id === "home") {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    return;
+  if (id === "confirm" || id === "help") {
+    $("#confirm").hidden = id !== "confirm";
+    $("#help").hidden = id !== "help";
+    $("#title").textContent =
+      id === "help" ? "Dashboard help" : "Confirm action";
+    dialog.showModal();
+  } else {
+    if (id === "power") id = "home";
+    if (location.hash === "#" + id) route();
+    else location.hash = id;
   }
-  if (!titles[id]) {
-    const section = $("#" + id);
-    if (section.hidden) {
-      section.hidden = false;
-      $("#custom [value=" + id + "]").checked = true;
-      save();
-    }
-    section.scrollIntoView({ behavior: "smooth", block: "center" });
-    section.animate(
-      [{ outline: "2px solid #bd94ff" }, { outline: "2px solid transparent" }],
-      1200,
-    );
-    return;
-  }
-  for (const key of Object.keys(titles)) $("#" + key).hidden = key !== id;
-  $("#title").textContent = titles[id];
-  dialog.showModal();
-  redraw();
 }
+const slots = [
+  ["media", "player", "audio"],
+  ["displays", "displaySlot", "screens"],
+].map(([widget, slot, page]) => {
+  const el = $("#" + widget),
+    marker = document.createComment(widget);
+  el.before(marker);
+  return { el, marker, page, slot: $("#" + slot) };
+});
+function route() {
+  const id = Object.hasOwn(titles, location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "home";
+  document.body.dataset.page = id;
+  $("#home").hidden = id !== "home";
+  $("#pages").hidden = id === "home";
+  for (const section of all("#pages > div")) section.hidden = section.id !== id;
+  for (const { el, marker, page, slot } of slots) {
+    if (page === id) {
+      slot.append(el);
+      el.hidden = false;
+    } else {
+      marker.after(el);
+      el.hidden = !$("#custom input[value=" + el.id + "]").checked;
+    }
+  }
+  for (const b of all("nav button")) {
+    const current =
+      b.dataset.open === id ||
+      (b.dataset.open === "more" &&
+        !["home", "remote", "files", "spaces"].includes(id));
+    b.classList.toggle("active", current);
+    if (current) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+  $("h1").textContent = titles[id];
+  document.title = titles[id] + " · NEXUS";
+  window.scrollTo(0, 0);
+  redraw();
+  document.dispatchEvent(new CustomEvent("navigate", { detail: id }));
+}
+window.addEventListener("hashchange", route);
 $("#menu").onclick = () => $("#sidebar").classList.add("open");
 $("#close").onclick = () => dialog.close();
 dialog.onclose = () => ($("#toast").hidden = true);
@@ -362,7 +388,6 @@ async function screens() {
   }
 }
 $("#refresh").onclick = () => {
-  dialog.close();
   screens();
 };
 async function command(path, fields) {
