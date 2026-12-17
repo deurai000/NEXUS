@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from flask import Flask, abort, request
 from PIL import Image
+
 from controllers import screen
 
 

@@ -6,8 +6,9 @@ from unittest.mock import patch
 
 import win32event
 from PySide6.QtWidgets import QApplication
-from desktop import NexusDesktop, QSystemTrayIcon
+
 import start_nexus
+from desktop import NexusDesktop
 
 
 class DesktopTests(unittest.TestCase):

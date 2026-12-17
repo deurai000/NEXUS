@@ -1,13 +1,12 @@
 import os
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from controllers import auth, gpu, trusted, startup
+from controllers import auth, gpu, startup, trusted
 
 # Use a temporary database even while importing the Flask application.
 tmp = tempfile.TemporaryDirectory()
@@ -17,6 +16,27 @@ import app
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_page_access(self):
+        client = app.app.test_client()
+        with patch.object(app, "authenticated", return_value=False):
+            for path, _, _ in app.PAGES.values():
+                self.assertEqual(client.get(path).location, "/pair")
+            self.assertEqual(client.get("/api/connection").status_code, 401)
+
+    def test_isolated_pages(self):
+        client = app.app.test_client()
+        with patch.object(app, "authenticated", return_value=True):
+            for page, (path, _, _) in app.PAGES.items():
+                html = client.get(path).get_data(as_text=True)
+                self.assertIn(f'id="{page}"', html)
+                self.assertEqual('id="clock"' in html, page == "home")
+                self.assertEqual('id="pad"' in html, page == "remote")
+                self.assertEqual('id="volume"' in html, page == "audio")
+                self.assertEqual("<canvas" in html, page == "stats")
+            with patch.object(app, "get_system_stats") as stats:
+                self.assertTrue(client.get("/api/connection").json["connected"])
+                stats.assert_not_called()
+
     def test_gpu(self):
         self.assertEqual(gpu.busiest({"pid_1_luid_x_eng_0":20,
                                       "pid_2_luid_x_eng_0":35,

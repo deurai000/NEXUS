@@ -1,5 +1,6 @@
 import socket
-from zeroconf import Zeroconf, ServiceInfo, IPVersion
+
+from zeroconf import IPVersion, ServiceInfo, Zeroconf
 
 
 class NexusDiscovery:

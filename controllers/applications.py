@@ -1,6 +1,5 @@
 import os
 import subprocess
-import shutil
 from pathlib import Path
 
 LOCAL_APP_DATA = Path(os.environ["LOCALAPPDATA"])

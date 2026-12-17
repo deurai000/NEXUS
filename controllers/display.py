@@ -1,7 +1,7 @@
 import os
 import subprocess
-
 from pathlib import Path
+
 from screeninfo import get_monitors
 
 DISPLAY_SWITCH = Path(os.environ["WINDIR"]) / "System32" / "DisplaySwitch.exe"

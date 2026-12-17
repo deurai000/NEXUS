@@ -1,6 +1,6 @@
 import os
-from pathlib import Path
 import secrets
+from pathlib import Path
 
 HOST = "127.0.0.1"
 PORT = 5000

@@ -1,15 +1,16 @@
-import sys
-from controllers import trusted
 import shutil
-import subprocess
 import socket
+import subprocess
+import sys
 import time
+from pathlib import Path
+
 import win32api
 import win32job
 
-from pathlib import Path
-from controllers.network import get_network_info
+from controllers import trusted
 from controllers.discovery import NexusDiscovery
+from controllers.network import get_network_info
 
 BASE_DIR = Path(__file__).resolve().parent
 

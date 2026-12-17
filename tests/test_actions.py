@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
-from controllers import media, windows, display, applications, power
+
+from controllers import applications, display, media, power, windows
 
 
 class ControlTests(unittest.TestCase):

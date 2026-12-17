@@ -1,9 +1,9 @@
 """Build from the project venv using the Windows .NET Framework compiler."""
-from pathlib import Path
 import os
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 root = Path(__file__).resolve().parent
 base = Path(sys.base_prefix)
@@ -13,10 +13,7 @@ out.mkdir(exist_ok=True)
 caddy = root / 'data/caddy-duckdns.exe'
 assert caddy.is_file()
 assert sys.version_info[:2] == (3, 13)
-allowed = set("""blinker click colorama comtypes flask ifaddr itsdangerous jinja2 markupsafe
-PIL psutil pycaw PySide6 pythoncom.py pywin32.pth pywin32_system32 qrcode
-screen_brightness_control screeninfo shiboken6 waitress werkzeug win32 win32com
-win32comext wmi.py zeroconf""".split())
+allowed = set(["blinker", "click", "colorama", "comtypes", "flask", "ifaddr", "itsdangerous", "jinja2", "markupsafe", "PIL", "psutil", "pycaw", "PySide6", "pythoncom.py", "pywin32.pth", "pywin32_system32", "qrcode", "screen_brightness_control", "screeninfo", "shiboken6", "waitress", "werkzeug", "win32", "win32com", "win32comext", "wmi.py", "zeroconf"])
 
 
 def include(path):
@@ -65,5 +62,5 @@ with zipfile.ZipFile(out/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel=4)
 compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 subprocess.run([str(compiler), '/nologo', '/target:winexe','/platform:x64',
                 '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',
-                '/resource:payload.zip,payload','/out:NEXUS-Setup-4.0.0.exe',
+                '/resource:payload.zip,payload','/out:NEXUS-Setup-4.1.0.exe',
                 str(root/'Setup.cs')],cwd=out,check=True)

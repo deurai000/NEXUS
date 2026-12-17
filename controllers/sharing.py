@@ -1,8 +1,9 @@
 """User-initiated text exchange and selection of active Windows audio outputs."""
 import threading
+
+import comtypes
 import win32clipboard as clipboard
 import win32con
-import comtypes
 from pycaw.constants import EDataFlow, ERole
 from pycaw.pycaw import AudioUtilities
 

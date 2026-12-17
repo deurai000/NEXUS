@@ -1,7 +1,7 @@
 import ctypes
-import comtypes
-
 from contextlib import contextmanager
+
+import comtypes
 from pycaw.pycaw import AudioUtilities
 
 

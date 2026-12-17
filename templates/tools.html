@@ -1,4 +1,5 @@
-<div id="remote" class="page" hidden>
+{% if page == 'remote' %}
+<div id="remote" class="page">
   <div class="panel padPanel">
     <div class="line"><h2>{{icon('touchpad')}}Touchpad</h2><button id="focusPad">Expand</button></div>
     <small data-access="input"></small>
@@ -20,7 +21,8 @@
     </section>
   </div>
 </div>
-<div id="files" class="page" hidden>
+{% elif page == 'files' %}
+<div id="files" class="page">
   <div class="stack">
     <section class="panel">{{heading('upload','Send to PC')}}<small data-access="files"></small>
     <form id="upload"><label id="dropzone">{{icon('folder-sync')}}<b>Choose files or drop them here</b><small>Photos, audio, video, documents and ZIP · 50 MB each</small><input type="file" multiple required aria-label="Choose files"></label>
@@ -38,8 +40,9 @@
     <section class="panel"><div class="line">{{heading('history','Transfer history')}}<button id="clearLog">Clear</button></div><small>Last 30 transfers on this browser</small><div id="history"></div></section>
   </div>
 </div>
-<div id="spaces" class="page" hidden>
-  <section class="panel">{{heading('layers','Your workspaces')}}<small>One tap launches your apps and applies saved settings.</small><div id="savedSpaces"></div><p id="runStatus" role="status"></p><button id="cancelRun" hidden>Stop remaining actions</button></section>
+{% elif page == 'spaces' %}
+<div id="spaces" class="page">
+  <section class="panel">{{heading('layers','Your workspaces')}}<small>One tap launches your apps.</small><div id="savedSpaces"></div><p id="runStatus" role="status"></p><button id="cancelRun" hidden>Stop remaining actions</button></section>
   <form id="createSpace" class="panel">
     <h2 id="editorTitle">New workspace</h2>
     <label>Name<input id="spaceName" placeholder="Workspace name" maxlength="32" required></label>
@@ -47,8 +50,7 @@
     <label>Color<select id="spaceColor">{% for color in ['Violet','Blue','Green','Orange','Pink'] %}<option>{{color}}</option>{% endfor %}</select></label></div>
     <p>Choose up to six applications</p>
     <div class="choices">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div>
-    <div class="row"><label>Volume %<input type="number" min="0" max="100" id="level" placeholder="Keep"></label><label>Brightness %<input type="number" min="10" max="100" id="light" placeholder="Keep"></label><label>Delay (sec)<input id="pause" type="number" min="0" max="30" value="0"></label></div>
-    <small>Brightness applies to supported displays. Delay is between apps.</small>
     <div class="row"><button class="primary">Save workspace</button><button type="button" id="cancelEdit">Reset</button></div>
   </form>
 </div>
+{% endif %}

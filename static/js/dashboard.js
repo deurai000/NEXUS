@@ -30,109 +30,35 @@ async function api(path, fields) {
     throw Error(data.message || data.error || "Command failed");
   return data;
 }
-const titles = Object.fromEntries(
-  all("#sidebar nav button, .dock button").map((b) => [
-    b.dataset.open,
-    b.textContent.trim(),
-  ]),
-);
-function openPanel(id) {
-  $("#sidebar").classList.remove("open");
-  if (id === "confirm" || id === "help") {
-    $("#confirm").hidden = id !== "confirm";
-    $("#help").hidden = id !== "help";
-    $("#title").textContent =
-      id === "help" ? "Dashboard help" : "Confirm action";
-    dialog.showModal();
-  } else {
-    if (id === "power") id = "home";
-    if (location.hash === "#" + id) route();
-    else location.hash = id;
-  }
+const page = document.body.dataset.page;
+const sidebar = $("#sidebar");
+const menu = $("#menu");
+function drawer(open) {
+  sidebar.inert = !open;
+  $("main").inert = open;
+  sidebar.classList.toggle("open", open);
+  $("#shade").hidden = !open;
+  menu.setAttribute("aria-expanded", String(open));
+  (open ? $("nav .active") : menu).focus({ preventScroll: true });
 }
-const slots = [
-  ["media", "player", "audio"],
-  ["displays", "displaySlot", "screens"],
-].map(([widget, slot, page]) => {
-  const el = $("#" + widget),
-    marker = document.createComment(widget);
-  el.before(marker);
-  return { el, marker, page, slot: $("#" + slot) };
+menu.onclick = () => drawer(true);
+$("#shade").onclick = () => drawer(false);
+sidebar.onclick = (event) => {
+  if (event.target.closest("a")) drawer(false);
+};
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (!sidebar.inert) drawer(false);
+  else $(".graphs .expanded")?.click();
 });
-function route() {
-  const id = Object.hasOwn(titles, location.hash.slice(1))
-    ? location.hash.slice(1)
-    : "home";
-  document.body.dataset.page = id;
-  $("#home").hidden = id !== "home";
-  $("#pages").hidden = id === "home";
-  for (const section of all("#pages > div")) section.hidden = section.id !== id;
-  for (const { el, marker, page, slot } of slots) {
-    if (page === id) {
-      slot.append(el);
-      el.hidden = false;
-    } else {
-      marker.after(el);
-      el.hidden = !$("#custom input[type=checkbox][value=" + el.id + "]").checked;
-    }
-  }
-  for (const b of all("nav button")) {
-    const current =
-      b.dataset.open === id ||
-      (b.dataset.open === "more" &&
-        !["home", "remote", "files", "spaces"].includes(id));
-    b.classList.toggle("active", current);
-    if (current) b.setAttribute("aria-current", "page");
-    else b.removeAttribute("aria-current");
-  }
-  $("h1").textContent = titles[id];
-  document.title = titles[id] + " · NEXUS";
-  window.scrollTo(0, 0);
-  redraw();
-  document.dispatchEvent(new CustomEvent("navigate", { detail: id }));
-}
-window.addEventListener("hashchange", route);
-$("#menu").onclick = () => $("#sidebar").classList.add("open");
 $("#close").onclick = () => dialog.close();
 dialog.onclose = () => ($("#toast").hidden = true);
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") $("#sidebar").classList.remove("open");
-});
-document.addEventListener(
-  "click",
-  (e) => {
-    if (
-      $("#sidebar").classList.contains("open") &&
-      !e.target.closest("aside,#menu")
-    ) {
-      $("#sidebar").classList.remove("open");
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  },
-  true,
+const legacy = all("nav a").find(
+  (a) => a.dataset.route === location.hash.slice(1),
 );
-all("[data-open]").forEach(
-  (b) => (b.onclick = () => openPanel(b.dataset.open)),
-);
-const boxes = all("#custom input[type=checkbox]");
-function save() {
-  for (const box of boxes) $("#" + box.value).hidden = !box.checked;
-  try {
-    localStorage.setItem(
-      "nexus.hidden",
-      JSON.stringify(boxes.filter((b) => !b.checked).map((b) => b.value)),
-    );
-  } catch {}
-  redraw();
-}
-try {
-  const hidden = JSON.parse(localStorage.getItem("nexus.hidden") || "[]");
-  for (const box of boxes) box.checked = !hidden.includes(box.value);
-} catch {}
-for(const box of boxes)box.addEventListener("change",save);
+if (page === "home" && legacy) location.replace(legacy.href);
 
-const series = { cpu: [], gpu: [], net: [], ram: [], storage: [] };
+const series = { cpu: [], gpu: [], net: [], ram: [], storage: [], battery: [] };
 function chart(canvas, keys) {
   if (!canvas) return;
   const w = canvas.clientWidth,
@@ -146,7 +72,7 @@ function chart(canvas, keys) {
   for (const key of keys) {
     const points = series[key];
     if (!points.length) continue;
-    const color = getComputedStyle($(".plot ." + key))
+    const color = getComputedStyle($("#" + key))
       .getPropertyValue("--c")
       .trim();
     const peak = key === "net" ? Math.max(0.01, ...points) * 1.1 : 100;
@@ -180,89 +106,76 @@ function chart(canvas, keys) {
 }
 function redraw() {
   for (const id in series) chart($("#" + id + " canvas"), [id]);
-  for (const c of all(".plot canvas,#stats canvas"))
-    chart(c, Object.keys(series));
 }
-window.addEventListener("resize", redraw);
-save();
+if (page === "stats") {
+  window.addEventListener("resize", redraw);
+  for (const card of all(".graphs button"))
+    card.onclick = () => {
+      const expanded = card.classList.toggle("expanded");
+      card.setAttribute("aria-pressed", String(expanded));
+      document.body.classList.toggle("zoom", expanded);
+      redraw();
+    };
+}
 let previous,
   disconnected = false;
 async function system() {
-  const state = $("#state");
-  try {
-    const data = await api("system");
-    const elapsed = previous ? data.sample_time - previous.sample_time : 0;
-    const net =
-      elapsed > 0
-        ? Math.max(
-            0,
-            (data.network_bytes - previous.network_bytes) / elapsed / 1e6,
-          )
-        : null;
-    if (disconnected) {
-      disconnected = false;
-      $("#offline").hidden = true;
-      for (const points of Object.values(series)) points.length = 0;
-      screens();
-      notify("Reconnected");
+  const data = await api("system");
+  const elapsed = previous ? data.sample_time - previous.sample_time : 0;
+  const net =
+    elapsed > 0
+      ? Math.max(
+          0,
+          (data.network_bytes - previous.network_bytes) / elapsed / 1e6,
+        )
+      : null;
+  previous = data;
+  $("#net small").textContent = "Combined traffic";
+  $("#battery small").textContent =
+    data.battery == null
+      ? "No battery detected"
+      : data.charging
+        ? "Plugged in"
+        : "On battery";
+  $("#details").textContent =
+    data.cpu_cores +
+    " cores · " +
+    data.cpu_threads +
+    " threads" +
+    (data.battery == null
+      ? ""
+      : " · Battery " +
+        Math.round(data.battery) +
+        "%" +
+        (data.charging ? " · Plugged in" : ""));
+  for (const key in series) {
+    const v = key === "net" ? net : data[key];
+    if (!Number.isFinite(v)) {
+      series[key].length = 0;
+      $("#val-" + key).textContent = "—";
+      continue;
     }
-    previous = data;
-    state.textContent = "Connected to";
-    state.style.setProperty("--c", "#30e079");
-    $("#host").textContent = data.host;
-    $("#device").textContent = "Connected to " + data.host;
-    $("#details").textContent =
-      data.cpu_cores +
-      " cores · " +
-      data.cpu_threads +
-      " threads" +
-      (data.battery == null
-        ? ""
-        : " · Battery " +
-          Math.round(data.battery) +
-          "%" +
-          (data.charging ? " · Plugged in" : ""));
-    for (const key in series) {
-      const v = key === "net" ? net : data[key];
-      if (!Number.isFinite(v)) {
-        series[key].length = 0;
-        $("#val-" + key).textContent = "—";
-        if (key !== "net") $("#" + key + " b").textContent = "—";
-        continue;
-      }
-      const points = series[key];
-      points.push(v);
-      if (points.length > 60) points.shift();
-      const label =
-        key === "net"
-          ? v < 1
-            ? Math.round(v * 1000) + " KB"
-            : Number(v.toFixed(1)) + " MB"
-          : Math.round(v) + "%";
-      if (key !== "net") $("#" + key + " b").textContent = label;
-      $("#val-" + key).textContent = label + (key === "net" ? "/s" : "");
-    }
-    $("#cpu small").textContent = data.cpu_threads + " threads";
-    $("#gpu small").textContent =
-      data.gpu == null ? "Awaiting counters" : "Busiest engine";
-    for (const id of ["ram", "storage"])
-      $("#" + id + " small").textContent =
-        Number(data[id + "_used"].toFixed(1)) +
-        " / " +
-        Math.round(data[id + "_total"]) +
-        " GB";
-    redraw();
-  } catch {
-    disconnected = true;
-    $("#offline").hidden = false;
-    previous = null;
-    state.textContent = "Disconnected";
-    state.style.setProperty("--c", "#ff7777");
-    $("#device").textContent = "PC unavailable";
-    for (const b of all("article b,.plot b")) b.textContent = "—";
-    for (const small of all("article small"))
-      small.textContent = "Reconnecting…";
+    const points = series[key];
+    points.push(v);
+    if (points.length > 60) points.shift();
+    const label =
+      key === "net"
+        ? v < 1
+          ? Math.round(v * 1000) + " KB"
+          : Number(v.toFixed(1)) + " MB"
+        : Math.round(v) + "%";
+    $("#val-" + key).textContent = label + (key === "net" ? "/s" : "");
   }
+  $("#cpu small").textContent = data.cpu_threads + " threads";
+  $("#gpu small").textContent =
+    data.gpu == null ? "Awaiting counters" : "Busiest engine";
+  for (const id of ["ram", "storage"])
+    $("#" + id + " small").textContent =
+      Number(data[id + "_used"].toFixed(1)) +
+      " / " +
+      Math.round(data[id + "_total"]) +
+      " GB";
+  redraw();
 }
 function paint(input, value) {
   input.value = value;
@@ -304,20 +217,22 @@ async function sendMedia(action, value = "") {
     readAudio();
   }
 }
-volume.oninput = () => {
-  editing = true;
-  paint(volume, volume.value);
-};
-volume.onchange = async () => {
-  await sendMedia("set_volume", volume.value);
-  editing = false;
-};
-volume.onpointercancel = () => (editing = false);
+if (volume)
+  volume.oninput = () => {
+    editing = true;
+    paint(volume, volume.value);
+  };
+if (volume)
+  volume.onchange = async () => {
+    await sendMedia("set_volume", volume.value);
+    editing = false;
+  };
+if (volume) volume.onpointercancel = () => (editing = false);
 all("[data-media]").forEach(
   (b) => (b.onclick = () => sendMedia(b.dataset.media)),
 );
 function symbol(name) {
-  const svg = $(".pc svg").cloneNode(true);
+  const svg = $("#menu svg").cloneNode(true);
   svg
     .querySelector("use")
     .setAttribute("href", "/static/dashboard.svg#" + name);
@@ -387,9 +302,10 @@ async function screens() {
     lights.textContent = "Brightness unavailable";
   }
 }
-$("#refresh").onclick = () => {
+if (page === "screens") {
+  $("#refresh").onclick = screens;
   screens();
-};
+}
 async function command(path, fields) {
   try {
     const data = await api(path, fields);
@@ -421,26 +337,45 @@ for (const b of all("[data-power]"))
       dialog.close();
       command("power", { action, confirm: action });
     };
-    openPanel("confirm");
+    $("#title").textContent = "Confirm action";
+    $("#confirm").hidden = false;
+    dialog.showModal();
   };
 let timer,
-  pending = false,
-  delay = 2000;
+  pending = false;
+const interval = ["stats", "audio"].includes(page) ? 2000 : 12000;
+let delay = interval;
 async function poll() {
   if (pending) return;
   clearTimeout(timer);
   if (document.hidden) return;
   pending = true;
   try {
-    await Promise.all([system(), readAudio()]);
+    if (page === "stats") await system();
+    else await api("connection");
+    if (disconnected && page === "screens") screens();
+    disconnected = false;
+    if (page === "audio") await readAudio();
+  } catch {
+    disconnected = true;
+    previous = null;
+    for (const points of Object.values(series)) points.length = 0;
+    for (const label of all(".graphs b, .graphs small, #details"))
+      label.textContent = "—";
+    redraw();
   } finally {
+    $("#offline").hidden = !disconnected;
+    const state = $("#state");
+    if (state) {
+      state.textContent = disconnected ? "Disconnected" : "Connected";
+      state.style.setProperty("--c", disconnected ? "#ff7777" : "#45ecaa");
+    }
     pending = false;
-    delay = disconnected ? Math.min(delay * 1.5, 15000) : 2000;
+    delay = disconnected ? Math.min(delay * 1.5, 20000) : interval;
     timer = setTimeout(poll, delay);
   }
 }
 window.addEventListener("online", poll);
 document.addEventListener("visibilitychange", poll);
 window.addEventListener("pageshow", poll);
-screens();
 poll();

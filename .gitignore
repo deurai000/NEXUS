@@ -11,3 +11,11 @@ config.py
 *_backup.py
 *.key
 dist/
+
+# Local test and lint output
+/.coverage
+/htmlcov/
+.pytest_cache/
+.ruff_cache/
+/bandit_report.txt
+/ruff_report.txt

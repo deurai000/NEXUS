@@ -10,7 +10,8 @@ from contextlib import contextmanager
 from datetime import datetime
 
 from flask import Blueprint, abort, jsonify, request
-from . import auth, applications, media, windows
+
+from . import applications, auth, media, windows
 
 log = logging.getLogger(__name__)
 
@@ -173,7 +174,6 @@ def tick(now):
 
 
 def start():
-    initialize()
     with database() as db:
         db.execute("UPDATE routine_log SET result='Interrupted' WHERE result='Running'")
     if allowed():
