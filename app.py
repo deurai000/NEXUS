@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from flask import (
     Flask,
+    g,
     abort,
     jsonify,
     make_response,
@@ -18,7 +19,7 @@ from waitress import serve
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
-from controllers import applications, routines, screen
+from controllers import applications, routines, screen, uninstall, remote
 from controllers.applications import launch_application
 from controllers.auth import (
     REMEMBER_DAYS,
@@ -45,7 +46,7 @@ initialize_database()
 
 app = Flask(__name__)
 pairing_manager = PairingManager()
-MANAGEMENT_TOKEN = os.environ.get("NEXUS_MANAGEMENT_TOKEN", "")
+MANAGEMENT_TOKEN = os.environ.pop("NEXUS_MANAGEMENT_TOKEN", "")
 app.secret_key = config.SECRET_KEY
 
 # Trust the single local Caddy reverse proxy.
@@ -236,7 +237,10 @@ def application_list():
     refresh = request.method == "POST"
     if refresh:
         validate_csrf()
-    return jsonify(applications.listing(refresh))
+    catalog = applications.listing(refresh)
+    catalog["removable"] = [key for key, app_info in applications.catalog().items()
+                            if uninstall.supported(app_info)]
+    return jsonify(catalog)
 
 
 @app.get("/api/applications/<app_id>/icon")
@@ -545,6 +549,26 @@ def require_local_management():
         abort(403)
 
 
+removals = uninstall.Requests()
+app.register_blueprint(uninstall.routes(removals, current_device, validate_csrf, require_local_management))
+
+
+@app.before_request
+def guard_pc_approval():
+    # Serialize in-flight input with creation of uninstall prompts.
+    if request.path in ("/api/tools/input", "/api/screen/pointer", "/api/windows/control"):
+        remote.lock.acquire()
+        g.input_guard = True
+        if removals.waiting():
+            return jsonify(error="Remote input paused for Windows approval."), 409
+
+
+@app.teardown_request
+def release_input_guard(error):
+    if g.pop("input_guard", False):
+        remote.lock.release()
+
+
 screen_routes, sharing_active = screen.routes(current_device, require_local_management, validate_csrf)
 app.register_blueprint(screen_routes)
 routines.initialize()
@@ -561,7 +585,8 @@ def switch_pc():
 def pending_pairing_requests():
     require_local_management()
 
-    return jsonify({"requests": pairing_manager.get_pending_requests(), "sharing": sharing_active()})
+    return jsonify({"requests": pairing_manager.get_pending_requests(), "sharing": sharing_active(),
+                    "uninstall": removals.pending()})
 
 
 @app.post("/api/local/pairing/decide")

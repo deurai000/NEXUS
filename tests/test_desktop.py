@@ -1,4 +1,5 @@
 import subprocess
+import uuid
 import sys
 import unittest
 from pathlib import Path
@@ -27,10 +28,54 @@ class DesktopTests(unittest.TestCase):
         self.assertTrue(w.start_button.isEnabled())
         w.tray.hide()
 
+    def test_retry_exit_code_reaches_supervisor(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "-c",
+             "import start_nexus; start_nexus.create_job(); raise SystemExit(75)"],
+            cwd=Path(start_nexus.__file__).parent, timeout=15)
+        self.assertEqual(result.returncode, 75)
+
+    def test_auto_start_and_manual_stop(self):
+        w = NexusDesktop()
+        self.addCleanup(lambda: w.tray.hide())
+        with patch("desktop.trusted.hostname", return_value="pc.duckdns.org"), \
+                patch("desktop.trusted.SECRET") as secret, patch.object(w, "start_server") as start:
+            secret.is_file.return_value = True
+            with patch.object(w, "show"):
+                w.begin()
+                w.begin(True)
+                self.assertEqual(start.call_count, 2)
+                secret.is_file.return_value = False
+                w.begin()
+                self.assertEqual(start.call_count, 2)
+            w.server_started()
+            w.server_stopped(75)
+            self.assertTrue(w.retry.isActive())
+            w.stop_server()
+            self.assertFalse(w.retry.isActive())
+
+    def test_ip_change_restarts_services(self):
+        old = dict(ip="192.168.1.2", hostname="test", url="https://test.invalid")
+        with patch.object(start_nexus, "create_job"), patch.object(start_nexus, "check_ports"), \
+                patch.object(start_nexus, "configure_caddy", return_value=old), \
+                patch.object(start_nexus.trusted, "hostname", return_value="pc.duckdns.org"), \
+                patch.object(start_nexus.trusted, "CADDY"), \
+                patch.object(start_nexus.trusted, "proxy_environment", return_value={}), \
+                patch.object(start_nexus.trusted, "wait_trusted"), \
+                patch.object(start_nexus, "wait_for_port"), \
+                patch.object(start_nexus, "get_network_info", return_value={"ip": "192.168.2.7"}), \
+                patch.object(start_nexus.subprocess, "Popen") as child:
+            child.return_value.poll.return_value = None
+            self.assertEqual(start_nexus.start_nexus(), 75)
+            self.assertEqual(child.return_value.terminate.call_count, 2)
+
     def test_second_launch(self):
-        event = win32event.CreateEvent(None, False, False, r"Local\NEXUS.Controller.Show")
-        result = subprocess.run([sys.executable, str(Path(start_nexus.__file__).with_name("desktop.py"))],
-                                timeout=20, check=True)
+        # A running NEXUS instance must not consume this test's wake signal.
+        name = "Local\\NEXUS.Test." + uuid.uuid4().hex
+        event = win32event.CreateEvent(None, False, False, name)
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", "import desktop,sys; desktop.main(sys.argv[1])", name],
+            cwd=Path(start_nexus.__file__).parent, timeout=20, check=True)
         self.assertEqual(result.returncode, 0)
         self.assertEqual(win32event.WaitForSingleObject(event, 1000), win32event.WAIT_OBJECT_0)
 

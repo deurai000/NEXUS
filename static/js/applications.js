@@ -9,7 +9,7 @@ async function loadAppCatalog(render) {
     try {
       const data = await api("applications", rescan ? {} : undefined);
       refresh.hidden = page === "spaces" && !data.limited;
-      render(data.apps, data.limited);
+      render(data.apps, data.limited, data.removable || []);
     } catch (error) {
       refresh.hidden = false;
       status.textContent =
@@ -20,6 +20,13 @@ async function loadAppCatalog(render) {
     }
   }
   refresh.onclick = () => load(true);
+  window.addEventListener("nexus-reconnected", () => {
+    if (
+      !refresh.disabled &&
+      !document.querySelector(".app-launch, #appChoices label")
+    )
+      load(false);
+  });
   await load(false);
 }
 
@@ -50,6 +57,79 @@ function matchesApp(app, query) {
     .includes(query);
 }
 
+function setupUninstall(apps) {
+  const button = $("#uninstallMode");
+  const panel = $("#uninstallPanel");
+  const picker = $("#uninstallApp");
+  const send = $("#requestRemoval");
+  const progress = $("#removalStatus");
+  picker.replaceChildren(new Option("Choose a Windows app", ""));
+  for (const app of apps) {
+    if (!app.web) picker.add(new Option(app.name, app.id));
+  }
+  button.hidden = !apps.length;
+  button.onclick = () => {
+    panel.hidden = !panel.hidden;
+    button.setAttribute("aria-expanded", String(!panel.hidden));
+    if (!panel.hidden) panel.scrollIntoView({ block: "nearest" });
+  };
+  picker.onchange = () => {
+    send.disabled = !picker.value;
+  };
+  send.disabled = true;
+  send.onclick = async () => {
+    if (
+      !picker.value ||
+      !confirm(
+        "Request removal of " +
+          picker.selectedOptions[0].text +
+          " from Windows? You must approve on the PC. App data may be lost.",
+      )
+    )
+      return;
+    send.disabled = picker.disabled = true;
+    $("#editFavorites").disabled = $("#scanApps").disabled = true;
+    progress.textContent = "Sending request…";
+    try {
+      const job = await api("uninstall", { app_id: picker.value });
+      progress.textContent =
+        "Approve in NEXUS Control on the PC within 90 seconds. Remote input is paused.";
+      const messages = {
+        completed:
+          "Uninstaller finished. Refresh the list to check the result.",
+        settings:
+          "Finish removal on the PC in Settings → Installed apps, then refresh.",
+        expired: "Request expired or the app changed. Try again.",
+        declined: "Declined on the PC.",
+        cancelled: "Uninstall cancelled.",
+        failed:
+          "Windows could not remove this app. Check Installed apps on your PC.",
+      };
+      for (let i = 0; i < 300; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const { status } = await api("uninstall/" + job.request_id);
+        if (status === "pending") continue;
+        if (status === "running") {
+          progress.textContent =
+            "Approved. Follow any Windows prompts on the PC.";
+          continue;
+        }
+        progress.textContent =
+          messages[status] || "Check the result on the PC.";
+        if (status === "completed") setTimeout(() => $("#scanApps").click(), 0);
+        return;
+      }
+      progress.textContent = "Check progress on the PC.";
+    } catch (error) {
+      progress.textContent = error.message + " Check the PC before retrying.";
+    } finally {
+      $("#editFavorites").disabled = $("#scanApps").disabled = false;
+      picker.disabled = false;
+      send.disabled = !picker.value;
+    }
+  };
+}
+
 function setupApplications(read, store) {
   const defaults = ["chrome", "vscode", "explorer", "notepad"];
   const saved = read("favorites", defaults);
@@ -57,7 +137,8 @@ function setupApplications(read, store) {
   const search = $("#appSearch");
   const edit = $("#editFavorites");
   const refresh = $("#scanApps");
-  loadAppCatalog((apps, limited) => {
+  loadAppCatalog((apps, limited, removable) => {
+    setupUninstall(apps.filter((app) => removable.includes(app.id)));
     const groups = [$("#pinned"), $("#installed"), $("#web")];
     for (const group of groups) group.replaceChildren();
     const tiles = new Map();
@@ -116,6 +197,9 @@ function setupApplications(read, store) {
       edit.textContent = editing ? "Done" : "Edit favorites";
       edit.setAttribute("aria-pressed", String(editing));
       refresh.disabled = editing;
+      $("#uninstallMode").hidden = editing || !removable.length;
+      $("#uninstallPanel").hidden = true;
+      $("#uninstallMode").setAttribute("aria-expanded", "false");
       search.value = "";
       arrange();
       window.scrollTo(0, 0);

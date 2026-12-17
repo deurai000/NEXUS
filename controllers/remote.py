@@ -6,7 +6,7 @@ import time
 import win32api
 import win32con as vk
 
-lock = threading.Lock()
+lock = threading.RLock()
 KEYS = {"enter": vk.VK_RETURN, "back": vk.VK_BACK, "space": vk.VK_SPACE,
         "left": vk.VK_LEFT, "right": vk.VK_RIGHT, "escape": vk.VK_ESCAPE}
 

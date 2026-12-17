@@ -54,6 +54,7 @@ _PACKAGED_ALIASES = {
 class App:
     name: str
     source: Path | bytes  # Local executable or serialized Windows package ID list.
+    family: str = ""
 
 
 def _identifier(key):
@@ -76,7 +77,7 @@ def _collect(entries):
             if names[name.casefold()] > 1:
                 package = key.split("_", 1)[0].split(".")[-1]
                 name = f"{name} ({package})"
-            apps[app_id] = App(name, pidl)
+            apps[app_id] = App(name, pidl, key.split("!", 1)[0])
         elif key not in seen:
             seen.add(key)
             apps[_identifier(key)] = App(name, key)
@@ -103,6 +104,10 @@ def catalog(refresh=False):
             _expires = time.monotonic() + (15 if _degraded else 120)
             windows_apps.icon.cache_clear()
         return _apps
+
+
+def discovery_available():
+    return not _degraded
 
 
 def listing(refresh=False):
@@ -134,7 +139,12 @@ def launch_application(app_id):
     if isinstance(app.source, Path):
         if windows_apps.executable(str(app.source)) != app.source:
             return {"success": False, "message": "Application no longer installed"}
-        subprocess.Popen([str(app.source)], cwd=str(app.source.parent), shell=False)
+        options = {}
+        if os.environ.get("NEXUS_SERVER_JOB") == "1":
+            options["creationflags"] = subprocess.CREATE_BREAKAWAY_FROM_JOB
+            options["env"] = {k: v for k, v in os.environ.items()
+                              if not k.startswith("NEXUS_") and k != "DUCKDNS_API_TOKEN"}
+        subprocess.Popen([str(app.source)], cwd=str(app.source.parent), shell=False, **options)
     else:
         try:
             windows_apps.open_package(app.source)

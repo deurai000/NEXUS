@@ -57,8 +57,15 @@
   </div>
   <div class="favorite-editor">
     <p id="catalogStatus" role="status">Finding apps on your PC…</p>
+    <button type="button" id="uninstallMode" hidden aria-expanded="false" aria-controls="uninstallPanel">Uninstall…</button>
     <button type="button" id="editFavorites" hidden aria-pressed="false">Edit favorites</button>
   </div>
+  <section id="uninstallPanel" hidden>
+    <label>Uninstall from Windows<select id="uninstallApp"></select></label>
+    <small>Requires approval in NEXUS Control on your PC. Some apps require additional steps in Windows.</small>
+    <button id="requestRemoval" type="button" disabled>Request uninstall</button>
+    <p id="removalStatus" role="status"></p>
+  </section>
   {% for key, label in [('pinned','Favorites'), ('installed','Windows apps'), ('web','Web shortcuts')] %}
   <section class="catalog-group" hidden>
     <h2>{{label}} <small></small></h2>
