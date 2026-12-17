@@ -37,6 +37,46 @@ class ReleaseTests(unittest.TestCase):
                 self.assertTrue(client.get("/api/connection").json["connected"])
                 stats.assert_not_called()
 
+    def test_application_access(self):
+        client = app.app.test_client()
+        url = "/api/applications"
+        icon = url + "/example/icon"
+        with patch.object(app.applications, "catalog", return_value={}), patch.object(app.applications, "listing", return_value={"apps": []}) as listing, \
+                patch.object(app.applications, "app_icon", return_value=b"image") as image:
+            with patch.object(app, "authenticated", return_value=False):
+                for path in (url, icon):
+                    self.assertEqual(client.get(path).status_code, 401)
+                self.assertEqual(client.post(url).status_code, 401)
+                listing.assert_not_called()
+                image.assert_not_called()
+            with patch.object(app, "authenticated", return_value=True):
+                client.get("/applications")
+                with client.session_transaction() as session:
+                    token = session["csrf_token"]
+                self.assertEqual(client.post(url).status_code, 403)
+                listing.assert_not_called()
+                self.assertEqual(client.get(url).json, {"apps": [], "removable": []})
+                listing.assert_called_once_with(False)
+                self.assertEqual(client.post(url, data={"csrf_token": token}).status_code, 200)
+                listing.assert_called_with(True)
+                response = client.get(icon)
+                self.assertEqual(response.mimetype, "image/png")
+                self.assertEqual(response.data, b"image")
+                self.assertTrue(response.cache_control.no_store)
+                image.return_value = None
+                self.assertEqual(client.get(icon).status_code, 404)
+
+    def test_uninstall_remote_guard(self):
+        client = app.app.test_client()
+        with patch.object(app.removals, "waiting", return_value=True):
+            for path in ("/api/tools/input", "/api/screen/pointer", "/api/windows/control"):
+                self.assertEqual(client.post(path).status_code, 409)
+        self.assertEqual(client.post("/api/uninstall").status_code, 401)
+        with patch.object(app, "MANAGEMENT_TOKEN", "local-test"):
+            self.assertEqual(client.post("/api/local/uninstall/decide").status_code, 403)
+            self.assertEqual(client.post("/api/local/uninstall/decide",
+                headers={"X-Nexus-Management-Token": "local-test", "X-Forwarded-For": "127.0.0.1"}).status_code, 403)
+
     def test_gpu(self):
         self.assertEqual(gpu.busiest({"pid_1_luid_x_eng_0":20,
                                       "pid_2_luid_x_eng_0":35,
@@ -48,7 +88,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(trusted.validate_host("My-PC.duckdns.org"), "my-pc.duckdns.org")
         with self.assertRaises(ValueError):
             trusted.validate_host("example.com")
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(ConnectionError):
             trusted.proxy_environment("8.8.8.8")
         with patch.object(trusted, 'hostname', return_value='test.duckdns.org'):
             config = trusted.caddy_config("192.168.1.2")

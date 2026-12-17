@@ -1,3 +1,4 @@
+import os
 import shutil
 import socket
 import subprocess
@@ -51,7 +52,7 @@ def create_job():
 
     info["BasicLimitInformation"][
         "LimitFlags"
-    ] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    ] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | win32job.JOB_OBJECT_LIMIT_BREAKAWAY_OK
 
     win32job.SetInformationJobObject(
         job, win32job.JobObjectExtendedLimitInformation, info
@@ -59,7 +60,10 @@ def create_job():
 
     win32job.AssignProcessToJobObject(job, win32api.GetCurrentProcess())
 
-    return job
+    # Keep this handle owned by Windows until process exit. If Python closes
+    # it while returning from start_nexus, the job kills its own supervisor
+    # with exit code 0 before Qt can receive the network retry code (75).
+    return job.Detach()
 
 
 def configure_caddy():
@@ -137,7 +141,6 @@ def stop_process(process, name):
 
 def start_nexus():
 
-    job = None
     backend = None
     proxy = None
     discovery = None
@@ -156,7 +159,7 @@ def start_nexus():
 
         check_ports()
 
-        job = create_job()
+        create_job()
 
         network = configure_caddy()
 
@@ -165,6 +168,7 @@ def start_nexus():
 
         backend = subprocess.Popen(
             [sys.executable, "-u", "app.py"], cwd=BASE_DIR,
+            env={**os.environ, "NEXUS_SERVER_JOB": "1"},
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
 
@@ -200,6 +204,8 @@ def start_nexus():
 
         while True:
 
+            if get_network_info()["ip"] != current_ip:
+                raise ConnectionError("Network changed. Refreshing the connection.")
             if backend.poll() is not None:
 
                 raise RuntimeError(
@@ -211,46 +217,6 @@ def start_nexus():
                 raise RuntimeError(
                     f"Caddy stopped unexpectedly. " f"Exit code: {proxy.returncode}"
                 )
-
-            new_network = get_network_info()
-            new_ip = new_network["ip"]
-
-            if new_ip != current_ip and (secure or not new_ip):
-                raise ConnectionError("Network changed. Refreshing the connection.")
-
-            if new_ip and new_ip != current_ip:
-
-                print(f"Network changed: " f"{current_ip} -> {new_ip}", flush=True)
-
-                updated_network = configure_caddy()
-
-                result = subprocess.run(
-                    [
-                        caddy,
-                        "reload",
-                        "--config",
-                        "Caddyfile",
-                        "--adapter",
-                        "caddyfile",
-                    ],
-                    cwd=BASE_DIR,
-                    timeout=15,
-                    creationflags=subprocess.CREATE_NO_WINDOW,
-                )
-
-                if result.returncode == 0:
-
-                    current_ip = updated_network["ip"]
-
-                    discovery.start(current_ip)
-
-                    print("Network updated successfully.", flush=True)
-
-                    print(f"Dashboard: " f"{updated_network['url']}", flush=True)
-
-                else:
-
-                    print("Network reload failed. Retrying...", flush=True)
 
             time.sleep(2)
 
@@ -287,10 +253,6 @@ def start_nexus():
                 print(f"{name} cleanup error: {error}")
 
         print("NEXUS stopped.", flush=True)
-
-        # Keep the job handle alive until process exit.
-        # Windows closes it automatically and terminates
-        # any remaining processes belonging to the job.
 
     return 0
 

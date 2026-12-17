@@ -5,6 +5,7 @@ import re
 import socket
 import ssl
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -43,12 +44,16 @@ def store_token(token):
 
 def proxy_environment(ip):
     if not any(ipaddress.ip_address(ip) in subnet for subnet in PRIVATE):
-        raise RuntimeError("Connect the PC to a private IPv4 network.")
+        raise ConnectionError("Connect the PC to a private IPv4 network.")
     token = win32crypt.CryptUnprotectData(SECRET.read_bytes(), None, None, None, 1)[1].decode()
     query = urllib.parse.urlencode(dict(domains=hostname().split(".")[0], token=token, ip=ip))
     try:
         with urllib.request.urlopen("https://www.duckdns.org/update?" + query, timeout=15) as r:
             ok = r.read(32).strip() == b"OK"
+    except urllib.error.HTTPError as exc:
+        if 400 <= exc.code < 500 and exc.code != 429:
+            raise RuntimeError("Check DuckDNS configuration.") from None
+        raise ConnectionError("DuckDNS is temporarily unavailable.") from None
     except OSError:
         raise ConnectionError("Cannot reach DuckDNS. Check internet access.") from None
     if not ok:
@@ -106,5 +111,5 @@ def wait_trusted(proxy, ip):
         time.sleep(3)
     if not dns_ok:
         raise ConnectionError("DNS does not resolve to this PC. Check LAN DNS or router rebind filtering.")
-    raise RuntimeError("Trusted certificate not ready. Check DNS propagation and retry later.")
+    raise ConnectionError("Trusted certificate not ready. Retrying HTTPS setup.")
 

@@ -59,53 +59,73 @@ const legacy = all("nav a").find(
 if (page === "home" && legacy) location.replace(legacy.href);
 
 const series = { cpu: [], gpu: [], net: [], ram: [], storage: [], battery: [] };
-function chart(canvas, keys) {
-  if (!canvas) return;
+function chart(canvas, key) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
   if (!w || !h) return;
-  const scale = devicePixelRatio;
-  canvas.width = w * scale;
-  canvas.height = h * scale;
+  const scale = Math.min(devicePixelRatio, 2);
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
-  for (const key of keys) {
-    const points = series[key];
-    if (!points.length) continue;
-    const color = getComputedStyle($("#" + key))
-      .getPropertyValue("--c")
-      .trim();
-    const peak = key === "net" ? Math.max(0.01, ...points) * 1.1 : 100;
-    const coords = points.map((v, i) => [
-      (w * i) / Math.max(1, points.length - 1),
-      h - 3 - ((h - 6) * v) / peak,
-    ]);
-    if (points.length === 1) coords.push([w, coords[0][1]]);
-    ctx.beginPath();
-    for (const [i, [x, y]] of coords.entries()) {
-      if (!i) {
-        ctx.moveTo(x, y);
-        continue;
-      }
-      const [px, py] = coords[i - 1],
-        mid = (x + px) / 2;
-      ctx.bezierCurveTo(mid, py, mid, y, x, y);
-    }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    const gradient = ctx.createLinearGradient(0, 0, 0, h);
-    gradient.addColorStop(0, color + (keys.length === 1 ? "75" : "32"));
-    gradient.addColorStop(1, color + "04");
-    ctx.fillStyle = gradient;
-    ctx.fill();
+  const points = series[key];
+  if (!points.length) return;
+  const color = getComputedStyle($("#" + key))
+    .getPropertyValue("--c")
+    .trim();
+  const peak = key === "net" ? Math.max(0.01, ...points) * 1.12 : 100;
+  const step = (w - 16) / Math.max(1, points.length - 1);
+  const ys = points.map(
+    (v) => h - 9 - (h - 18) * Math.min(1, Math.max(0, v / peak)),
+  );
+  // Monotone cubic interpolation passes through the actual samples without
+  // overshooting at peaks or adding movement to a steady signal.
+  const slopes = ys.map((y, i) => {
+    if (!i) return ys[1] - y;
+    if (i === ys.length - 1) return y - ys[i - 1];
+    const a = y - ys[i - 1],
+      b = ys[i + 1] - y;
+    return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+  });
+  const line = new Path2D();
+  line.moveTo(8, ys[0]);
+  if (ys.length === 1) line.lineTo(w - 8, ys[0]);
+  for (let i = 1; i < ys.length; i++) {
+    const x = 8 + i * step;
+    line.bezierCurveTo(
+      x - (2 * step) / 3,
+      ys[i - 1] + slopes[i - 1] / 3,
+      x - step / 3,
+      ys[i] - slopes[i] / 3,
+      x,
+      ys[i],
+    );
   }
+  const area = new Path2D(line);
+  area.lineTo(w - 8, h);
+  area.lineTo(8, h);
+  area.closePath();
+  const glow = ctx.createLinearGradient(0, Math.min(...ys), 0, h);
+  glow.addColorStop(0, color + "63");
+  glow.addColorStop(1, color + "04");
+  ctx.fillStyle = glow;
+  ctx.fill(area);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  ctx.shadowColor = color + "88";
+  ctx.shadowBlur = 6;
+  ctx.stroke(line);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(w - 8, ys.at(-1), 3.5, 0, Math.PI * 2);
+  ctx.fill();
 }
 function redraw() {
-  for (const id in series) chart($("#" + id + " canvas"), [id]);
+  if (page !== "stats") return;
+  const expanded = $(".graphs .expanded");
+  for (const key in series)
+    if (!expanded || expanded.id === key) chart($("#" + key + " canvas"), key);
 }
 if (page === "stats") {
   window.addEventListener("resize", redraw);
@@ -122,8 +142,10 @@ let previous,
 async function system() {
   const data = await api("system");
   const elapsed = previous ? data.sample_time - previous.sample_time : 0;
+  if (elapsed > 5 || elapsed < 0)
+    for (const data of Object.values(series)) data.length = 0;
   const net =
-    elapsed > 0
+    elapsed > 0 && elapsed <= 5
       ? Math.max(
           0,
           (data.network_bytes - previous.network_bytes) / elapsed / 1e6,
@@ -315,8 +337,6 @@ async function command(path, fields) {
     notify(e.message);
   }
 }
-for (const b of all("[data-app]"))
-  b.onclick = () => command("launch", { app_id: b.dataset.app });
 for (const b of all("[data-window]"))
   b.onclick = () => command("windows/control", { action: b.dataset.window });
 for (const b of all("[data-mode]"))
@@ -342,39 +362,58 @@ for (const b of all("[data-power]"))
     dialog.showModal();
   };
 let timer,
-  pending = false;
-const interval = ["stats", "audio"].includes(page) ? 2000 : 12000;
-let delay = interval;
-async function poll() {
-  if (pending) return;
-  clearTimeout(timer);
-  if (document.hidden) return;
-  pending = true;
-  try {
-    if (page === "stats") await system();
-    else await api("connection");
-    if (disconnected && page === "screens") screens();
-    disconnected = false;
-    if (page === "audio") await readAudio();
-  } catch {
-    disconnected = true;
+  pending = false,
+  pollAgain = false,
+  failures = 0;
+const interval = page === "stats" ? 1000 : page === "audio" ? 2000 : 12000;
+function setConnection(online) {
+  const restored = online && disconnected;
+  disconnected = !online;
+  $("#offline").hidden = online;
+  const state = $("#state");
+  if (state) {
+    state.textContent = online ? "Connected" : "Reconnecting…";
+    state.style.setProperty("--c", online ? "#45ecaa" : "#ffae65");
+  }
+  if (!online) {
     previous = null;
     for (const points of Object.values(series)) points.length = 0;
     for (const label of all(".graphs b, .graphs small, #details"))
       label.textContent = "—";
     redraw();
-  } finally {
-    $("#offline").hidden = !disconnected;
-    const state = $("#state");
-    if (state) {
-      state.textContent = disconnected ? "Disconnected" : "Connected";
-      state.style.setProperty("--c", disconnected ? "#ff7777" : "#45ecaa");
-    }
-    pending = false;
-    delay = disconnected ? Math.min(delay * 1.5, 20000) : interval;
-    timer = setTimeout(poll, delay);
+  } else if (restored) {
+    if (page === "screens") screens();
+    window.dispatchEvent(new Event("nexus-reconnected"));
   }
 }
+async function poll() {
+  clearTimeout(timer);
+  if (document.hidden) return;
+  if (pending) {
+    pollAgain = true;
+    return;
+  }
+  pending = true;
+  try {
+    if (page === "stats") await system();
+    else await api("connection");
+    if (navigator.onLine === false) throw Error("Offline");
+    failures = 0;
+    setConnection(true);
+    if (page === "audio") await readAudio();
+  } catch {
+    failures++;
+    setConnection(false);
+  } finally {
+    pending = false;
+    const delay = disconnected
+      ? Math.min(1000 * 2 ** Math.min(failures, 4), 15000)
+      : interval;
+    if (!document.hidden) timer = setTimeout(poll, pollAgain ? 0 : delay);
+    pollAgain = false;
+  }
+}
+window.addEventListener("offline", () => setConnection(false));
 window.addEventListener("online", poll);
 document.addEventListener("visibilitychange", poll);
 window.addEventListener("pageshow", poll);

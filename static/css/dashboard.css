@@ -210,14 +210,12 @@ header .tool {
 }
 .metrics,
 .grid,
-.apps,
 .actions,
 .powers {
   display: grid;
   gap: var(--gap);
 }
-.metrics,
-.apps {
+.metrics {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .grid {
@@ -405,81 +403,6 @@ input::-webkit-slider-thumb {
 output {
   min-width: 3em;
   text-align: right;
-}
-.apps {
-  gap: 0.9em 0.2em;
-  margin: auto 0;
-  align-content: center;
-}
-.apps button {
-  flex-direction: column;
-  font-size: 0.91em;
-  gap: 0.45em;
-  color: #d9dfef;
-  padding: 0.35em 0;
-}
-.apps i {
-  width: 2.95em;
-  height: 2.95em;
-  color: white;
-  background: linear-gradient(145deg, #a78aff, #5841bd);
-  border-radius: 0.6em;
-}
-[data-app="chrome"] i {
-  border-radius: 100%;
-  background:
-    radial-gradient(circle, #2484fc 28%, white 30% 34%, transparent 36%),
-    conic-gradient(from -60deg, #ff4842 33%, #ffce37 0 66%, #28bc69 0);
-}
-[data-app="chrome"] svg {
-  display: none;
-}
-[data-app="vscode"] i {
-  background: linear-gradient(120deg, #15bcff, #0863ca);
-  clip-path: polygon(
-    0 25%,
-    11% 15%,
-    42% 38%,
-    78% 3%,
-    100% 11%,
-    100% 89%,
-    78% 97%,
-    42% 62%,
-    11% 85%,
-    0 75%,
-    28% 50%,
-    70% 28%,
-    70% 72%,
-    43% 50%
-  );
-}
-[data-app="vscode"] svg {
-  opacity: 0;
-}
-[data-app="terminal"] i {
-  background: #242938;
-  border: 2px solid #697080;
-}
-[data-app="explorer"] i {
-  background: none;
-  color: #ffc649;
-}
-[data-app="explorer"] svg {
-  width: 100%;
-  height: 100%;
-  fill: #ffbd36;
-}
-[data-app="github"] i {
-  background: white;
-  color: black;
-  border-radius: 50%;
-}
-[data-app="xampp"] i {
-  background: #f88324;
-}
-[data-app="notepad"] i,
-[data-app="taskmanager"] i {
-  background: linear-gradient(#65dfff, #146cca);
 }
 .plot {
   flex: 1;
@@ -821,9 +744,6 @@ dialog form,
   }
   .grid section {
     padding: 1em;
-  }
-  .apps button {
-    font-size: 0.82em;
   }
 }
 #toast {

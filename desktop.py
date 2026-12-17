@@ -1,7 +1,6 @@
 import json
 import os
 import secrets
-import subprocess
 import sys
 import urllib.request
 from io import BytesIO
@@ -37,12 +36,13 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 4.1.0")
+        self.setWindowTitle("NEXUS Control · 4.2.0")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)
         self.retry.setSingleShot(True)
-        self.retry.timeout.connect(self.start_server)
+        self.retry.timeout.connect(self.resume_server)
+        self.stopping = False
         self.retry_delay = 3000
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         self.menu = QMenu(self)
@@ -107,7 +107,7 @@ class NexusDesktop(QWidget):
         for control in (self.allow_input, self.allow_files, self.allow_clipboard, self.allow_routines, self.transfer_button):
             layout.addWidget(control)
         self.dns_button = QPushButton("Configure DuckDNS HTTPS")
-        self.dns_button.clicked.connect(self.configure_dns)
+        self.dns_button.clicked.connect(self.setup_https)
         layout.addWidget(self.dns_button)
         layout.addWidget(self.start_button)
         layout.addWidget(self.pair_button)
@@ -201,9 +201,34 @@ class NexusDesktop(QWidget):
         else:
             self.quitting = False
 
+    def begin(self, at_sign_in=False):
+        try:
+            configured = bool(trusted.hostname() and trusted.SECRET.is_file())
+        except (OSError, ValueError):
+            configured = False
+        if not at_sign_in or not self.tray.isVisible() or not configured:
+            self.show()
+        if configured:
+            self.start_server()
+        else:
+            self.status.setText("Configure DuckDNS HTTPS to start automatically")
+            self.logs.appendPlainText("For local certificate mode, use Start Server.")
+
+    def setup_https(self):
+        if self.configure_dns():
+            self.start_server()
+
+    def resume_server(self):
+        if not self.quitting and not self.stopping:
+            self.start_server()
+
     def configure_dns(self):
+        try:
+            current = trusted.hostname() or ""
+        except (OSError, ValueError):
+            current = ""
         host, ok = QInputDialog.getText(self, "Trusted HTTPS", "Your DuckDNS hostname",
-                                        text=trusted.hostname() or "")
+                                        text=current)
         if not ok:
             return False
         try:
@@ -232,22 +257,31 @@ class NexusDesktop(QWidget):
     # Start NEXUS server
 
     def start_server(self):
-
-        if trusted.hostname() and not trusted.SECRET.exists():
-            if not self.configure_dns():
-                return
+        if self.quitting or self.server.state() != QProcess.ProcessState.NotRunning:
+            return
         self.retry.stop()
+        self.stopping = False
+        try:
+            needs_config = bool(trusted.hostname() and not trusted.SECRET.is_file())
+        except (ValueError, OSError):
+            needs_config = True
+        if needs_config:
+            self.server_stopped()
+            self.status.setText("Check DuckDNS settings")
+            return
         self.allow_input.setEnabled(False)
         self.allow_clipboard.setEnabled(False)
         self.allow_routines.setEnabled(False)
         self.allow_files.setEnabled(False)
         self.dns_button.setEnabled(False)
-        self.logs.clear()
+        self.ready_buffer = ""
+        self.logs.appendPlainText("Starting NEXUS…")
 
         self.status.setText("Starting Server...")
         self.status.setStyleSheet("color: #f59e0b;")
 
         self.start_button.setEnabled(False)
+        self.stop_button.setEnabled(True)
 
         self.management_token = secrets.token_urlsafe(32)
 
@@ -266,6 +300,9 @@ class NexusDesktop(QWidget):
     # Server process started
 
     def server_started(self):
+        if self.stopping:
+            self.server.kill()
+            return
 
         self.status.setText("Initializing Server...")
         self.status.setStyleSheet("color: #f59e0b;")
@@ -424,6 +461,40 @@ class NexusDesktop(QWidget):
             QMessageBox.warning(self, "Screen sharing unavailable", str(error))
 
 
+    def review_removal(self, item, opener, headers):
+        def plain(value):
+            return "".join(ch if ch.isprintable() else " " for ch in str(value))[:240]
+
+        manual = item["kind"] == "settings"
+        message = QMessageBox(self)
+        message.setWindowTitle("NEXUS · Windows uninstall request")
+        message.setTextFormat(Qt.TextFormat.PlainText)
+        message.setIcon(QMessageBox.Warning)
+        action = "Open Windows Settings to remove" if manual else "Uninstall"
+        warning = ("Choose the exact app in Installed apps and confirm there." if manual else
+                   "This may remove app data or other apps in the same package. Save your work first.")
+        message.setText(
+            f'{action} {plain(item["product"])}?\n\n'
+            f'App: {plain(item["app"])}\nLocation: {plain(item["location"])}\n'
+            f'Requested by device #{item["number"]}: {plain(item["device"])}\n\n{warning}'
+        )
+        message.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        message.setDefaultButton(QMessageBox.No)
+        expiry = QTimer(message)
+        expiry.setSingleShot(True)
+        expiry.timeout.connect(message.reject)
+        expiry.start(item["seconds"] * 1000)
+        approved = message.exec() == QMessageBox.Yes
+        expiry.stop()
+        message.deleteLater()
+        decision = urllib.request.Request(
+            "http://127.0.0.1:5000/api/local/uninstall/decide",
+            data=json.dumps(dict(request_id=item["request_id"], approved=approved)).encode(),
+            headers={**headers, "Content-Type": "application/json"},
+        )
+        with opener.open(decision, timeout=3) as response:
+            self.logs.appendPlainText("Uninstall request: " + json.load(response)["status"])
+
     def check_pairing_requests(self):
         if self.approval_active:
             return
@@ -448,6 +519,10 @@ class NexusDesktop(QWidget):
 
             if self.share_timer.isActive() and not result.get("sharing"):
                 self.clear_sharing()
+            if result.get("uninstall"):
+                self.approval_active = True
+                self.review_removal(result["uninstall"], opener, headers)
+                return
             pending = result.get("requests", [])
 
             if not pending:
@@ -498,62 +573,33 @@ class NexusDesktop(QWidget):
     # Stop NEXUS and its child processes
 
     def stop_server(self):
-
-        if self.retry.isActive():
-            self.retry.stop()
-            self.server_stopped()
-            return
+        self.stopping = True
+        self.retry.stop()
+        self.retry_delay = 3000
         self.status.setText("Stopping Server...")
-        self.status.setStyleSheet("color: #f59e0b;")
-
         self.stop_button.setEnabled(False)
         self.pair_button.setEnabled(False)
-
-        pid = self.server.processId()
-
-        if not pid:
+        if self.server.state() == QProcess.ProcessState.NotRunning:
             self.server_stopped()
-            return
-
-        try:
-
-            result = subprocess.run(
-                ["taskkill", "/PID", str(pid), "/T", "/F"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-
-            if result.returncode != 0:
-
-                if self.server.state() != QProcess.ProcessState.NotRunning:
-                    raise RuntimeError(
-                        result.stderr.strip()
-                        or result.stdout.strip()
-                        or "Unable to stop server."
-                    )
-
-        except Exception as error:
-
-            self.logs.appendPlainText(f"Shutdown error: {error}")
-
-            self.status.setText("Shutdown Failed")
-            self.status.setStyleSheet("color: #ef4444;")
-
-            self.stop_button.setEnabled(True)
+        else:
+            # Closing the supervisor closes its Windows job and stops only
+            # NEXUS services. A recursive taskkill also kills launched apps.
+            self.server.kill()
 
     # Server stopped
 
     def server_stopped(self, code=0, *args):
         self.share_button.setEnabled(False)
         self.clear_sharing()
-        if code == 75 and not self.quitting and self.stop_button.isEnabled():
+        if code == 75 and not self.quitting and not self.stopping:
             self.status.setText("Network unavailable · reconnecting")
             self.pair_button.setEnabled(False)
+            self.stop_button.setEnabled(True)
+            self.logs.appendPlainText(f"Retrying in {self.retry_delay // 1000}s…")
             self.retry.start(self.retry_delay)
-            self.retry_delay = min(60000, self.retry_delay * 2)
+            self.retry_delay = min(15000, self.retry_delay * 2)
             return
+        self.stopping = False
         self.allow_input.setEnabled(True)
         self.allow_clipboard.setEnabled(True)
         self.allow_routines.setEnabled(True)
@@ -577,7 +623,10 @@ class NexusDesktop(QWidget):
 
         self.logs.appendPlainText(output.rstrip())
 
-        if "NEXUS_READY" in self.logs.toPlainText():
+        self.ready_buffer = getattr(self, "ready_buffer", "") + output
+        lines = self.ready_buffer.split("\n")
+        self.ready_buffer = lines.pop()[-128:]
+        if any(line.strip() == "NEXUS_READY" for line in lines):
 
             if self.stop_button.isEnabled():
 
@@ -592,6 +641,8 @@ class NexusDesktop(QWidget):
 
     def server_error(self, error):
 
+        if self.stopping:
+            return
         self.logs.appendPlainText(self.server.errorString())
 
         if self.server.state() == QProcess.ProcessState.NotRunning:
@@ -624,14 +675,13 @@ class NexusDesktop(QWidget):
         event.accept()
 
 
-if __name__ == "__main__":
-
+def main(instance_name=r"Local\NEXUS.Controller.Show"):
     import win32api
     import win32event
     import winerror
 
     # A second launch signals the existing controller instead of competing for ports.
-    wake = win32event.CreateEvent(None, False, False, r"Local\NEXUS.Controller.Show")
+    wake = win32event.CreateEvent(None, False, False, instance_name)
     if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
         win32event.SetEvent(wake)
         sys.exit(0)
@@ -645,11 +695,10 @@ if __name__ == "__main__":
     wake_timer = QTimer(window)
     wake_timer.timeout.connect(check_wake)
     wake_timer.start(500)
-    if "--startup" in sys.argv:
-        if not window.tray.isVisible():
-            window.show()
-        QTimer.singleShot(0, window.start_server)
-    else:
-        window.show()
+    QTimer.singleShot(0, lambda: window.begin("--startup" in sys.argv))
 
     sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
