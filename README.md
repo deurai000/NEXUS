@@ -1,8 +1,20 @@
-# NEXUS 2.0.1
+# NEXUS 3.0.0
 
 Control a Windows PC from a paired browser over HTTPS.
 
-## Release notes
+## Live Screen
+
+1. Pair your device and open **More → Live Screen** or the desktop sidebar.
+2. On Windows, choose **Share Screen**, then select the paired viewer and monitor. Confirm only if everything on that display can be shared, including notifications.
+3. Tap **Connect**. Choose a quality and refresh limit, expand the image or save the displayed frame as a JPEG. This is a sequence of still frames, up to 9 fps, without sound.
+4. For interaction, enable mouse and keyboard on the PC before server startup. The viewer starts in view-only mode. Select a pointer action and tap a position. Focus a field before sending text. Existing input permissions apply to all paired devices independently of screen viewing.
+5. Stop sharing on either device or in the Windows tray. Approval expires after ten minutes. Leaving the viewer requests a stop. After a network interruption, use the PC stop button to end access immediately.
+
+## Widget Studio
+
+Move Home cards with the grips or arrows. Choose normal, wide or full width. Phones stack cards vertically. Save named layouts, export and import JSON or reset the current layout. Shortcuts can launch listed applications or open NEXUS pages. Layouts stay in the current browser.
+
+## Earlier features
 
 - Server startup and proxy reloads run without a console window. For source checkouts, launch desktop.py with .venv/Scripts/pythonw.exe.
 
@@ -14,7 +26,7 @@ Control a Windows PC from a paired browser over HTTPS.
 
 ## Windows setup
 
-Quit previous instances. For a fresh x64 installation use the unsigned NEXUS-Setup-2.0.1.exe and open NEXUS from Start. Existing installations are left untouched. For a source checkout use desktop.py and the project virtual environment instead.
+Quit previous instances. For a fresh x64 installation use the unsigned NEXUS-Setup-3.0.0.exe and open NEXUS from Start. Existing installations are left untouched. For a source checkout use desktop.py and the project virtual environment instead.
 
 Configure DuckDNS HTTPS with your own hostname and token if needed. DNS publishes the private IP and certificate hostname. Local certificate mode requires trusting the local Caddy root. Keep port forwarding off.
 

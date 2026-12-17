@@ -33,7 +33,7 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 2.0.1")
+        self.setWindowTitle("NEXUS Control · 3.0.0")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)
@@ -43,6 +43,8 @@ class NexusDesktop(QWidget):
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         self.menu = QMenu(self)
         self.menu.addAction("Show NEXUS", self.restore_window)
+        self.stop_share_action = self.menu.addAction("Stop sharing", self.stop_sharing)
+        self.stop_share_action.setVisible(False)
         self.menu.addAction("Quit NEXUS", self.quit_app)
         self.tray.setContextMenu(self.menu)
         self.tray.setToolTip("NEXUS · PC Controller")
@@ -104,6 +106,13 @@ class NexusDesktop(QWidget):
         layout.addWidget(self.dns_button)
         layout.addWidget(self.start_button)
         layout.addWidget(self.pair_button)
+        self.share_button = QPushButton("Share Screen")
+        self.share_button.setEnabled(False)
+        self.share_button.clicked.connect(self.toggle_sharing)
+        self.share_timer = QTimer(self)
+        self.share_timer.setSingleShot(True)
+        self.share_timer.timeout.connect(self.clear_sharing)
+        layout.addWidget(self.share_button)
         layout.addWidget(self.stop_button)
         layout.addWidget(self.logs)
 
@@ -336,6 +345,78 @@ class NexusDesktop(QWidget):
 
             QMessageBox.critical(self, "Pairing Error", str(error))
 
+    def screen_request(self, payload=None):
+        headers = {"X-Nexus-Management-Token": self.management_token,
+                   "Content-Type": "application/json"}
+        req = urllib.request.Request(
+            "http://127.0.0.1:5000/api/local/screen",
+            data=None if payload is None else json.dumps(payload).encode(),
+            headers=headers,
+        )
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=3) as response:
+            return json.loads(response.read())
+
+    def clear_sharing(self):
+        self.share_timer.stop()
+        self.share_button.setText("Share Screen")
+        self.share_button.setStyleSheet("")
+        self.stop_share_action.setVisible(False)
+        self.tray.setToolTip("NEXUS · PC Controller")
+
+    def stop_sharing(self):
+        try:
+            self.screen_request({"stop": True})
+        except OSError:
+            self.stop_server()
+        self.clear_sharing()
+
+    def toggle_sharing(self):
+        if self.share_timer.isActive():
+            self.stop_sharing()
+            return
+        if self.status.text() != "Server Online":
+            return
+        try:
+            choices = self.screen_request()
+            viewers = {f"{d['name']} · #{d['id']}": d['id'] for d in choices['devices']}
+            monitors = {}
+            for d in choices["displays"]:
+                l, t, r, b = d["box"]
+                monitors[f"{d['name']} · {r-l} × {b-t}"] = d["name"]
+            if not viewers or not monitors:
+                QMessageBox.information(self, "Screen sharing", "Pair a device and connect a display first.")
+                return
+            viewer, ok = QInputDialog.getItem(self, "Share Screen", "Choose a paired device",
+                                              list(viewers), 0, False)
+            if not ok:
+                return
+            display, ok = QInputDialog.getItem(self, "Share Screen", "Display to share",
+                                               list(monitors), 0, False)
+            if not ok:
+                return
+            confirm = QMessageBox(self)
+            confirm.setTextFormat(Qt.TextFormat.PlainText)
+            confirm.setWindowTitle("Allow screen sharing?")
+            confirm.setText(f"Share {display} with {viewer} for 10 minutes?\n\n"
+                            "Everything on that display will be visible, including notifications. "
+                            "The viewer can save screenshots. Stop sharing here or in the tray.")
+            confirm.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+            confirm.setDefaultButton(QMessageBox.No)
+            if confirm.exec() != QMessageBox.Yes:
+                return
+            result = self.screen_request({"device": viewers[viewer], "monitor": monitors[display]})
+            self.share_timer.start(result["seconds"] * 1000)
+            self.share_button.setText(f"Stop sharing · {viewer[:36]}")
+            self.share_button.setStyleSheet("background-color:#ae2048;")
+            self.stop_share_action.setVisible(True)
+            self.tray.setToolTip("NEXUS · Screen sharing enabled")
+            self.tray.showMessage("Screen sharing enabled", "Use Stop sharing in the tray to end access.")
+        except (ValueError, KeyError, OSError) as error:
+            self.stop_sharing()
+            QMessageBox.warning(self, "Screen sharing unavailable", str(error))
+
+
     def check_pairing_requests(self):
         if self.approval_active:
             return
@@ -358,6 +439,8 @@ class NexusDesktop(QWidget):
             with opener.open(request, timeout=2) as response:
                 result = json.loads(response.read())
 
+            if self.share_timer.isActive() and not result.get("sharing"):
+                self.clear_sharing()
             pending = result.get("requests", [])
 
             if not pending:
@@ -456,6 +539,8 @@ class NexusDesktop(QWidget):
     # Server stopped
 
     def server_stopped(self, code=0, *args):
+        self.share_button.setEnabled(False)
+        self.clear_sharing()
         if code == 75 and not self.quitting and self.stop_button.isEnabled():
             self.status.setText("Network unavailable · reconnecting")
             self.pair_button.setEnabled(False)
@@ -492,6 +577,7 @@ class NexusDesktop(QWidget):
                 self.status.setText("Server Online")
                 self.status.setStyleSheet("color: #22c55e;")
 
+                self.share_button.setEnabled(True)
                 self.pair_button.setEnabled(True)
 
     # Handle server errors

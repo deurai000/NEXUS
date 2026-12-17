@@ -73,7 +73,7 @@ function route() {
       el.hidden = false;
     } else {
       marker.after(el);
-      el.hidden = !$("#custom input[value=" + el.id + "]").checked;
+      el.hidden = !$("#custom input[type=checkbox][value=" + el.id + "]").checked;
     }
   }
   for (const b of all("nav button")) {
@@ -115,7 +115,7 @@ document.addEventListener(
 all("[data-open]").forEach(
   (b) => (b.onclick = () => openPanel(b.dataset.open)),
 );
-const boxes = all("#custom input");
+const boxes = all("#custom input[type=checkbox]");
 function save() {
   for (const box of boxes) $("#" + box.value).hidden = !box.checked;
   try {
@@ -130,7 +130,7 @@ try {
   const hidden = JSON.parse(localStorage.getItem("nexus.hidden") || "[]");
   for (const box of boxes) box.checked = !hidden.includes(box.value);
 } catch {}
-$("#custom").onchange = save;
+for(const box of boxes)box.addEventListener("change",save);
 
 const series = { cpu: [], gpu: [], net: [], ram: [], storage: [] };
 function chart(canvas, keys) {

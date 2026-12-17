@@ -11,17 +11,18 @@
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
 <link rel="stylesheet" href="/static/css/dashboard.css">
 <link rel="stylesheet" href="/static/css/tools.css">
+<link rel="stylesheet" href="/static/css/studio.css">
 </head>
 <body>
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/dashboard.svg#{{name}}"/></svg>{% endmacro %}
 {% macro tool(name,label,attrs='') %}<button class="tool" title="{{label}}" aria-label="{{label}}" {{attrs|safe}}>{{icon(name)}}</button>{% endmacro %}
 {% set apps=[('chrome','Chrome','globe'),('vscode','VS Code','code-xml'),('terminal','Terminal','terminal'),('explorer','Explorer','folder'),('github','GitHub','git-branch'),('xampp','XAMPP','network'),('notepad','Notepad','notebook-pen'),('taskmanager','Tasks','activity'),('calculator','Calculator','calculator'),('chatgpt','ChatGPT','messages-square'),('phpmyadmin','phpMyAdmin','database')] %}
 {% macro launcher(items) %}<div class="apps">{% for id,label,ico in items %}<button data-app="{{id}}"><i>{{icon(ico)}}</i>{{label}}</button>{% endfor %}</div>{% endmacro %}
-{% set widgets=[('media','Media Control'),('apps','Quick Launch'),('monitor','System Monitor'),('displays','Displays'),('quickSpaces','Workspaces'),('power','PC Controls')] %}
+{% set widgets=[('media','Media Control'),('apps','Quick Launch'),('monitor','System Monitor'),('displays','Displays'),('quickSpaces','Workspaces'),('power','PC Controls'),('shortcuts','Shortcuts')] %}
 {% macro heading(ico,label,target='') %}<h2>{{icon(ico)}}{{label}}{% if target %}{{tool('arrow-right','Open '+label,'data-open="'+target+'"')}}{% endif %}</h2>{% endmacro %}
 <aside id="sidebar">
 <div class="brand"><svg viewBox="0 0 64 60" aria-hidden="true"><defs><linearGradient id="n" x2="0.4" y2="1"><stop stop-color="#ee83ff"/><stop offset=".5" stop-color="#9950ff"/><stop offset="1" stop-color="#5442e8"/></linearGradient></defs><path fill="url(#n)" d="M3 53 12 10Q14 2 22 3L43 32 49 4H62L53 49Q51 57 43 56L22 27 16 55Z"/><path fill="#381481" d="M22 27 16 55H3L8 31ZM43 32 49 4H62L57 27Z" opacity=".44"/></svg><div><b>NEXUS</b>PC Controller</div></div>
-{% set pages=[('home','house','Home'),('remote','touchpad','Remote'),('files','folder-sync','Files'),('spaces','layers','Workspaces'),('allapps','grid-2x2','Applications'),('stats','monitor-activity','System Monitor'),('audio','radio','Media'),('screens','monitor','Displays'),('window','panels-top-left','Windows'),('custom','blocks','Widget Studio'),('settings','settings','Settings')] %}
+{% set pages=[('home','house','Home'),('remote','touchpad','Remote'),('files','folder-sync','Files'),('spaces','layers','Workspaces'),('screen','monitor-play','Live Screen'),('allapps','grid-2x2','Applications'),('stats','monitor-activity','System Monitor'),('audio','radio','Media'),('screens','monitor','Displays'),('window','panels-top-left','Windows'),('custom','blocks','Widget Studio'),('settings','settings','Settings')] %}
 <nav>{% for id,ico,label in pages %}<button data-open="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}
 </nav>
 <div class="connection"><span id="state">Connecting…</span><strong id="host">My PC</strong><div>{{icon('wifi')}}{{tool('power','PC controls','data-open="power"')}}</div></div>
@@ -35,7 +36,7 @@
 <article id="{{id}}"><i>{{icon(ico)}}</i><div>{{title}}<b>—</b><small>Waiting for data</small></div><canvas aria-hidden="true"></canvas></article>
 {% endfor %}
 </section>
-<div class="grid">
+<div class="grid" id="cards">
 <section id="media">{{heading('audio-lines','Media Control','audio')}}
 <div class="album"><i>{{icon('music-2')}}</i><div><b>System Audio</b><small id="sound">Connecting…</small></div></div>
 <div class="transport">
@@ -51,18 +52,20 @@
 <section id="power">{{heading('power','PC Controls')}}<div class="powers">
 {% for id,ico,label in [('lock','lock','Lock PC'),('restart','rotate-cw','Restart'),('shutdown','power','Shut down'),('sleep','moon','Sleep')] %}
 <button data-power="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div></section>
+<section id="shortcuts">{{heading('rocket','Shortcuts','custom')}}<div class="actions" id="customLinks"></div></section>
 </div>
-<footer><svg class="waves" viewBox="0 0 900 150" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wave"><stop stop-color="#683cff" stop-opacity="0"/><stop offset=".55" stop-color="#b353ff"/><stop offset="1" stop-color="#4935ff" stop-opacity=".1"/></linearGradient></defs>{% for i in range(26) %}<path d="M0 150 Q200 {{ -85+i*9 }} 400 {{81+i*2}} T900 {{30+i*5}}" stroke="url(#wave)" fill="none" opacity="{{0.68 if i==0 else 0.13}}"/>{% endfor %}</svg>{{icon('layers')}}<div><b>Customize Your Dashboard</b><small>Choose the widgets you want on this device.</small></div><button data-open="custom">Edit widgets {{icon('arrow-right')}}</button></footer>
+<footer><svg class="waves" viewBox="0 0 900 150" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wave"><stop stop-color="#683cff" stop-opacity="0"/><stop offset=".55" stop-color="#b353ff"/><stop offset="1" stop-color="#4935ff" stop-opacity=".1"/></linearGradient></defs>{% for i in range(26) %}<path d="M0 150 Q200 {{ -85+i*9 }} 400 {{81+i*2}} T900 {{30+i*5}}" stroke="url(#wave)" fill="none" opacity="{{0.68 if i==0 else 0.13}}"/>{% endfor %}</svg>{{icon('layers')}}<div><b>Customize Your Dashboard</b><small>Arrange cards, change sizes and save layouts.</small></div><button data-open="custom">Edit widgets {{icon('arrow-right')}}</button></footer>
 </div>
 <div id="pages">
 <div id="more" hidden>{% for id,ico,label in pages[4:] %}<button data-open="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div>
 <div id="audio" hidden><div id="player"></div><label>Windows audio output<select id="outputDevice"></select></label><button id="loadAudio">Refresh devices</button></div>
 {% include "tools.html" %}
+{% include "screen.html" %}
 <div id="allapps" hidden>{{launcher(apps)}}<h2>Home favorites</h2><small>Choose up to eight apps for Quick Launch.</small><div class="choices" id="favorites">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div></div>
 <div id="stats" hidden><p id="details"></p><canvas></canvas><p>CPU (blue), busiest GPU engine (green), RAM (purple) and storage (orange) utilization over the last 60 samples. Network traffic (cyan) scales to its own peak.</p></div>
 <div id="screens" hidden><div id="displaySlot"></div><p>Change Windows projection mode</p><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
 <div id="window" hidden><p>Apply to the foreground window on your PC</p><div class="actions">{% for id in ['snap_left','snap_right','maximize','minimize','restore','move_left','move_right','desktop'] %}<button data-window="{{id}}">{{id|replace('_',' ')|title}}</button>{% endfor %}</div></div>
-<div id="custom" hidden>{% for id,label in widgets %}<label><input type="checkbox" value="{{id}}" checked>{{label}}</label>{% endfor %}</div>
+{% include "studio.html" %}
 <div id="settings" hidden><h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p id="device"></p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
 </div>
 </main>
@@ -74,4 +77,6 @@
 <div id="toast" role="status" hidden></div>
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
 <script src="/static/js/tools.js"></script>
+<script src="/static/js/studio.js"></script>
+<script src="/static/js/screen.js"></script>
 </body></html>

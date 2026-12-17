@@ -18,6 +18,7 @@ import os
 import secrets
 import config
 
+from controllers import screen
 from controllers.tools_api import create_tools
 from controllers.pairing import PairingManager
 from controllers.network import get_network_info
@@ -504,11 +505,15 @@ def require_local_management():
         abort(403)
 
 
+screen_routes, sharing_active = screen.routes(current_device, require_local_management, validate_csrf)
+app.register_blueprint(screen_routes)
+
+
 @app.get("/api/local/pairing/pending")
 def pending_pairing_requests():
     require_local_management()
 
-    return jsonify({"requests": pairing_manager.get_pending_requests()})
+    return jsonify({"requests": pairing_manager.get_pending_requests(), "sharing": sharing_active()})
 
 
 @app.post("/api/local/pairing/decide")
