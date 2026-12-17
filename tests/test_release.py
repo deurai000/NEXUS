@@ -37,6 +37,35 @@ class ReleaseTests(unittest.TestCase):
                 self.assertTrue(client.get("/api/connection").json["connected"])
                 stats.assert_not_called()
 
+    def test_application_access(self):
+        client = app.app.test_client()
+        url = "/api/applications"
+        icon = url + "/example/icon"
+        with patch.object(app.applications, "listing", return_value={"apps": []}) as listing, \
+                patch.object(app.applications, "app_icon", return_value=b"image") as image:
+            with patch.object(app, "authenticated", return_value=False):
+                for path in (url, icon):
+                    self.assertEqual(client.get(path).status_code, 401)
+                self.assertEqual(client.post(url).status_code, 401)
+                listing.assert_not_called()
+                image.assert_not_called()
+            with patch.object(app, "authenticated", return_value=True):
+                client.get("/applications")
+                with client.session_transaction() as session:
+                    token = session["csrf_token"]
+                self.assertEqual(client.post(url).status_code, 403)
+                listing.assert_not_called()
+                self.assertEqual(client.get(url).json, {"apps": []})
+                listing.assert_called_once_with(False)
+                self.assertEqual(client.post(url, data={"csrf_token": token}).status_code, 200)
+                listing.assert_called_with(True)
+                response = client.get(icon)
+                self.assertEqual(response.mimetype, "image/png")
+                self.assertEqual(response.data, b"image")
+                self.assertTrue(response.cache_control.no_store)
+                image.return_value = None
+                self.assertEqual(client.get(icon).status_code, 404)
+
     def test_gpu(self):
         self.assertEqual(gpu.busiest({"pid_1_luid_x_eng_0":20,
                                       "pid_2_luid_x_eng_0":35,

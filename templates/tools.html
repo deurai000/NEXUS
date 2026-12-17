@@ -48,9 +48,12 @@
     <label>Name<input id="spaceName" placeholder="Workspace name" maxlength="32" required></label>
     <div class="row"><label>Icon<select id="spaceIcon">{% for k in ['layers','code-xml','notebook-pen','music-2','rocket','monitor','presentation'] %}<option value="{{k}}">{{k|replace('-xml','')|replace('-',' ')|title}}</option>{% endfor %}</select></label>
     <label>Color<select id="spaceColor">{% for color in ['Violet','Blue','Green','Orange','Pink'] %}<option>{{color}}</option>{% endfor %}</select></label></div>
-    <p>Choose up to six applications</p>
-    <div class="choices">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div>
-    <div class="row"><button class="primary">Save workspace</button><button type="button" id="cancelEdit">Reset</button></div>
+    <div class="line"><h2>Applications</h2><small id="selectedApps">0 / 6 selected</small></div>
+    <input id="appSearch" type="search" placeholder="Search applications" aria-label="Search applications" autocomplete="off">
+    <p id="catalogStatus" role="status">Finding apps on your PC…</p>
+    <div class="choices" id="appChoices"></div>
+    <button type="button" id="scanApps" hidden>Retry</button>
+    <div class="row"><button class="primary" disabled>Save workspace</button><button type="button" id="cancelEdit">Reset</button></div>
   </form>
 </div>
 {% endif %}

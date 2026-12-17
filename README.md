@@ -14,7 +14,7 @@ Use your phone or tablet as a control panel for a nearby Windows PC. NEXUS runs 
 
 Keep your DuckDNS token and pairing QR code private. DuckDNS publishes the PC's local IP address in DNS. Leave router port forwarding off.
 
-## Using v4.1.0
+## Using NEXUS
 
 Home shows the clock, day and date. Tap **Set weather location** to choose a city. NEXUS saves it in your browser and uses [Open-Meteo](https://open-meteo.com/) for weather. The bottom-left corner shows connection status and a shortcut to PC controls.
 
@@ -22,7 +22,7 @@ Tap **☰** in the top-left corner to open a feature on its own page.
 
 | Page | What you can do |
 | --- | --- |
-| Applications | Launch supported apps and choose favorites. |
+| Applications | Launch apps and choose up to eight favorites. |
 | System Monitor | Tap a CPU, GPU, RAM, storage, network or battery graph to expand it. Tap again to restore it. |
 | Remote | Use the touchpad, type text or control a presentation. |
 | Media | Control playback, volume and audio output. |
@@ -38,10 +38,12 @@ Tap **☰** in the top-left corner to open a feature on its own page.
 ## Troubleshooting
 
 - **Connection is not private** — Check that your DuckDNS hostname resolves to this PC's local address. Wait for **Server Online** and scan a fresh QR code. Do not bypass the certificate warning.
-- **Port 5000 is occupied or the old version opens** — Closing the window keeps NEXUS in the system tray. Right-click its tray icon, choose **Quit NEXUS**, then open one copy and check the title shows **4.1.0**.
+- **Port 5000 is occupied or the old version opens** — Closing the window keeps NEXUS in the system tray. Right-click its tray icon, choose **Quit NEXUS**, then open one copy and check the version in the title bar.
 - **Remote or Files is unavailable** — Stop the server, enable the required permissions on Windows and start it again. Select **Open Inbox and Outbox folder** on the PC to access transferred files.
 
 ## Run from source (optional)
+
+**v4.2.0 source preview** adds automatic discovery of desktop and Microsoft Store apps registered with Windows. Open **Applications** to search, select **Edit favorites** or tap **Refresh** after installing a program. **Workspaces** uses the same list. Icons come from your PC. Portable programs and shortcuts that require custom arguments may be missing. The download above is still v4.1.0.
 
 Use Windows x64 and Python 3.13. Place a Windows amd64 Caddy build with the [DuckDNS module](https://github.com/caddy-dns/duckdns) at `data/caddy-duckdns.exe`. Run these commands in PowerShell from the project root.
 
