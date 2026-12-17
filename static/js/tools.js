@@ -574,6 +574,18 @@
     persist(next);
     $("#savedSpaces").scrollIntoView();
   };
+  window.nexusSpaces = {
+    list: () => spaces.slice(),
+    import(space) {
+      let name = space.name,
+        count = 1;
+      while (spaces.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
+        name = space.name.slice(0, 24) + " (" + ++count + ")";
+      }
+      persist([...spaces, { ...space, name }]);
+      notify("Imported " + name);
+    },
+  };
   render();
   document.addEventListener("navigate", ({ detail: id }) => {
     reset();

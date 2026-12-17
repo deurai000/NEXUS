@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/static/css/dashboard.css">
 <link rel="stylesheet" href="/static/css/tools.css">
 <link rel="stylesheet" href="/static/css/studio.css">
+<link rel="stylesheet" href="/static/css/automation.css">
 </head>
 <body>
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/dashboard.svg#{{name}}"/></svg>{% endmacro %}
@@ -22,14 +23,14 @@
 {% macro heading(ico,label,target='') %}<h2>{{icon(ico)}}{{label}}{% if target %}{{tool('arrow-right','Open '+label,'data-open="'+target+'"')}}{% endif %}</h2>{% endmacro %}
 <aside id="sidebar">
 <div class="brand"><svg viewBox="0 0 64 60" aria-hidden="true"><defs><linearGradient id="n" x2="0.4" y2="1"><stop stop-color="#ee83ff"/><stop offset=".5" stop-color="#9950ff"/><stop offset="1" stop-color="#5442e8"/></linearGradient></defs><path fill="url(#n)" d="M3 53 12 10Q14 2 22 3L43 32 49 4H62L53 49Q51 57 43 56L22 27 16 55Z"/><path fill="#381481" d="M22 27 16 55H3L8 31ZM43 32 49 4H62L57 27Z" opacity=".44"/></svg><div><b>NEXUS</b>PC Controller</div></div>
-{% set pages=[('home','house','Home'),('remote','touchpad','Remote'),('files','folder-sync','Files'),('spaces','layers','Workspaces'),('screen','monitor-play','Live Screen'),('allapps','grid-2x2','Applications'),('stats','monitor-activity','System Monitor'),('audio','radio','Media'),('screens','monitor','Displays'),('window','panels-top-left','Windows'),('custom','blocks','Widget Studio'),('settings','settings','Settings')] %}
+{% set pages=[('home','house','Home'),('remote','touchpad','Remote'),('files','folder-sync','Files'),('spaces','layers','Workspaces'),('automation','calendar-clock','Automations'),('computers','monitor-pc','My PCs'),('screen','monitor-play','Live Screen'),('allapps','grid-2x2','Applications'),('stats','monitor-activity','System Monitor'),('audio','radio','Media'),('screens','monitor','Displays'),('window','panels-top-left','Windows'),('custom','blocks','Widget Studio'),('settings','settings','Settings')] %}
 <nav>{% for id,ico,label in pages %}<button data-open="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}
 </nav>
 <div class="connection"><span id="state">Connecting…</span><strong id="host">My PC</strong><div>{{icon('wifi')}}{{tool('power','PC controls','data-open="power"')}}</div></div>
 </aside>
 <main>
 <header>{{tool('menu','Navigation','id="menu"')}}<h1>Home</h1><small id="offline" hidden>Reconnecting…</small><span>NEXUS · PC Controller</span>
-{{tool('circle-help','Dashboard help','data-open="help"')}}<button class="pc" data-open="settings">{{icon('monitor')}}My PC{{icon('chevron-down')}}</button></header>
+{{tool('circle-help','Dashboard help','data-open="help"')}}<button class="pc" data-open="computers">{{icon('monitor')}}My PCs{{icon('chevron-down')}}</button></header>
 <div class="content" id="home">
 <section class="metrics">
 {% for id,ico,title in [('cpu','cpu','CPU'),('gpu','cpu','GPU'),('ram','memory-stick','RAM'),('storage','hard-drive','Storage')] %}
@@ -60,6 +61,7 @@
 <div id="more" hidden>{% for id,ico,label in pages[4:] %}<button data-open="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div>
 <div id="audio" hidden><div id="player"></div><label>Windows audio output<select id="outputDevice"></select></label><button id="loadAudio">Refresh devices</button></div>
 {% include "tools.html" %}
+{% include "automation.html" %}
 {% include "screen.html" %}
 <div id="allapps" hidden>{{launcher(apps)}}<h2>Home favorites</h2><small>Choose up to eight apps for Quick Launch.</small><div class="choices" id="favorites">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div></div>
 <div id="stats" hidden><p id="details"></p><canvas></canvas><p>CPU (blue), busiest GPU engine (green), RAM (purple) and storage (orange) utilization over the last 60 samples. Network traffic (cyan) scales to its own peak.</p></div>
@@ -79,4 +81,5 @@
 <script src="/static/js/tools.js"></script>
 <script src="/static/js/studio.js"></script>
 <script src="/static/js/screen.js"></script>
+<script src="/static/js/automation.js"></script>
 </body></html>

@@ -33,7 +33,7 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 3.0.0")
+        self.setWindowTitle("NEXUS Control · 4.0.0")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)
@@ -96,10 +96,11 @@ class NexusDesktop(QWidget):
         layout.addWidget(self.autostart)
         self.allow_input = QCheckBox("Allow paired devices to control mouse and keyboard")
         self.allow_clipboard = QCheckBox("Allow paired devices to read and replace clipboard text")
+        self.allow_routines = QCheckBox("Allow paired devices to schedule workspace launches on this PC")
         self.allow_files = QCheckBox("Allow paired devices to send files and read Outbox")
         self.transfer_button = QPushButton("Open Inbox and Outbox folder")
         self.transfer_button.clicked.connect(self.open_transfer)
-        for control in (self.allow_input, self.allow_files, self.allow_clipboard, self.transfer_button):
+        for control in (self.allow_input, self.allow_files, self.allow_clipboard, self.allow_routines, self.transfer_button):
             layout.addWidget(control)
         self.dns_button = QPushButton("Configure DuckDNS HTTPS")
         self.dns_button.clicked.connect(self.configure_dns)
@@ -234,6 +235,7 @@ class NexusDesktop(QWidget):
         self.retry.stop()
         self.allow_input.setEnabled(False)
         self.allow_clipboard.setEnabled(False)
+        self.allow_routines.setEnabled(False)
         self.allow_files.setEnabled(False)
         self.dns_button.setEnabled(False)
         self.logs.clear()
@@ -252,6 +254,7 @@ class NexusDesktop(QWidget):
         environment.insert("NEXUS_INPUT", "1" if self.allow_input.isChecked() else "0")
         environment.insert("NEXUS_FILES", "1" if self.allow_files.isChecked() else "0")
         environment.insert("NEXUS_CLIPBOARD", "1" if self.allow_clipboard.isChecked() else "0")
+        environment.insert("NEXUS_ROUTINES", "1" if self.allow_routines.isChecked() else "0")
         self.server.setProcessEnvironment(environment)
 
         self.server.start(str(Path(sys.executable).with_name("pythonw.exe")), ["-u", str(BASE_DIR / "start_nexus.py")])
@@ -549,6 +552,7 @@ class NexusDesktop(QWidget):
             return
         self.allow_input.setEnabled(True)
         self.allow_clipboard.setEnabled(True)
+        self.allow_routines.setEnabled(True)
         self.allow_files.setEnabled(True)
         self.dns_button.setEnabled(True)
 

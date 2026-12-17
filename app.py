@@ -18,7 +18,7 @@ import os
 import secrets
 import config
 
-from controllers import screen
+from controllers import screen, routines
 from controllers.tools_api import create_tools
 from controllers.pairing import PairingManager
 from controllers.network import get_network_info
@@ -507,6 +507,14 @@ def require_local_management():
 
 screen_routes, sharing_active = screen.routes(current_device, require_local_management, validate_csrf)
 app.register_blueprint(screen_routes)
+routines.initialize()
+app.register_blueprint(routines.routes(current_device, validate_csrf))
+
+
+@app.get("/switch")
+def switch_pc():
+    # The local link on this landing page keeps Strict cookies scoped to their own PC.
+    return render_template("switch.html")
 
 
 @app.get("/api/local/pairing/pending")
@@ -593,6 +601,7 @@ if __name__ == "__main__":
     print("Access NEXUS through Caddy HTTPS.")
     print("Press Ctrl+C to stop the server.")
 
+    routines.start()
     serve(
         app,
         host="127.0.0.1",

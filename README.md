@@ -1,6 +1,14 @@
-# NEXUS 3.0.0
+# NEXUS 4.0.0
 
 Control a Windows PC from a paired browser over HTTPS.
+
+## Automations and My PCs
+
+Open More → Automations. On Windows, enable scheduled workspaces before starting the server. It is off by default. Each job stores a workspace snapshot with a weekly schedule using the PC clock. The PC must be awake and running NEXUS. The phone can disconnect. Missed runs are skipped. To avoid duplicates, a schedule runs at most once per calendar day, even if edited. Only its creator can change or delete it. Unpairing or expiry disables the device’s schedules. Pause or delete to cancel remaining steps. Use only with trusted devices.
+
+Share the selected workspace to the PC library. Another paired device can import a copy of its apps, delay, volume and brightness. Importing never runs it. History shows up to 30 recent results.
+
+My PCs stores HTTPS shortcuts locally in the browser for this dashboard. Use distinct trusted hostnames for each PC, pair separately, and save the other dashboard’s origin without a path or token. Open PC shows a confirmation page on the destination. No account, credentials or pairing cookies are shared. Shortcuts do not discover machines automatically.
 
 ## Live Screen
 
@@ -26,7 +34,7 @@ Move Home cards with the grips or arrows. Choose normal, wide or full width. Pho
 
 ## Windows setup
 
-Quit previous instances. For a fresh x64 installation use the unsigned NEXUS-Setup-3.0.0.exe and open NEXUS from Start. Existing installations are left untouched. For a source checkout use desktop.py and the project virtual environment instead.
+Quit previous instances. For a fresh x64 installation use the unsigned NEXUS-Setup-4.0.0.exe and open NEXUS from Start. Existing installations are left untouched. For a source checkout use desktop.py and the project virtual environment instead.
 
 Configure DuckDNS HTTPS with your own hostname and token if needed. DNS publishes the private IP and certificate hostname. Local certificate mode requires trusting the local Caddy root. Keep port forwarding off.
 
