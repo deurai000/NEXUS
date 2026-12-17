@@ -1,49 +1,45 @@
 # NEXUS
 
-Use your phone or tablet as a control panel for a nearby Windows PC. NEXUS runs on the PC and opens in your mobile browser over the same trusted local network.
+Use your phone or tablet to control a nearby Windows PC over the same trusted network. Open NEXUS on Windows and pair from your mobile browser.
 
-**[Download v4.1.0 for Windows x64](https://github.com/deurai000/NEXUS/releases/download/v4.1.0/NEXUS-Setup-4.1.0.exe)** | [Release notes and previous versions](https://github.com/deurai000/NEXUS/releases)
+[Windows installers and release notes](https://github.com/deurai000/NEXUS/releases)
 
-## Install and pair
+## Set up v4.2.0
 
-1. Run `NEXUS-Setup-4.1.0.exe` and open **NEXUS** from the Windows Start menu. The unsigned installer includes Python and leaves existing installations untouched.
-2. Connect both devices to the same trusted network. On the PC, select **Configure DuckDNS HTTPS** and enter your own [DuckDNS](https://www.duckdns.org/) hostname and token.
-3. Enable only the permissions you need for remote input, file sharing or clipboard access. They apply to all paired devices and reset when you quit NEXUS.
-4. Click **Start Server** and wait for **Server Online**.
-5. Click **Pair New Device**, scan the QR code within two minutes, name your device and approve the matching request on Windows.
+1. Run `NEXUS-Setup-4.2.0.exe` on Windows x64. The installer is unsigned, includes Python and leaves existing installations untouched.
+2. Open **NEXUS** from Start. Select **Configure DuckDNS HTTPS** and enter your own [DuckDNS](https://www.duckdns.org/) hostname and token. The server starts after setup and whenever you open the configured controller.
+3. Wait for **Server Online**. Click **Pair New Device**, scan the QR code within two minutes, name your device and approve the matching request on Windows.
+4. Optionally enable **Start NEXUS and its server at Windows sign-in**. Closing the window keeps NEXUS in the tray. Choose **Quit NEXUS** to exit.
 
-Keep your DuckDNS token and pairing QR code private. DuckDNS publishes the PC's local IP address in DNS. Leave router port forwarding off.
+Keep tokens and QR codes private. DuckDNS publishes the PC's local IP address in DNS. Leave router port forwarding off.
 
 ## Using NEXUS
 
-Home shows the clock, day and date. Tap **Set weather location** to choose a city. NEXUS saves it in your browser and uses [Open-Meteo](https://open-meteo.com/) for weather. The bottom-left corner shows connection status and a shortcut to PC controls.
+Home shows the time and date. Tap **Set weather location** to choose a city for [Open-Meteo](https://open-meteo.com/) weather. The bottom-left corner shows connection status and a shortcut to PC controls. Tap **☰** to open a page.
 
-Tap **☰** in the top-left corner to open a feature on its own page.
-
-| Page | What you can do |
+| Page | Controls |
 | --- | --- |
-| Applications | Launch apps and choose up to eight favorites. |
-| System Monitor | Tap a CPU, GPU, RAM, storage, network or battery graph to expand it. Tap again to restore it. |
-| Remote | Use the touchpad, type text or control a presentation. |
-| Media | Control playback, volume and audio output. |
+| Applications | Search detected Windows apps, tap to launch or use **Edit favorites** to save up to eight. **Refresh** rescans Windows. |
+| System Monitor | Tap any live graph to expand or restore it. CPU, GPU, RAM, storage, network and battery curves use actual samples. |
+| Remote | Touchpad, keyboard and presentation controls. |
+| Media | Playback, volume and audio output. |
 | Files | Upload to Inbox, download from Outbox or share clipboard text. |
-| Displays | Change projection mode or adjust brightness on supported monitors. |
+| Displays | Projection mode and brightness on supported monitors. |
 | Windows | Move, snap or minimize the active window. |
 | Workspaces | Save and launch groups of up to six apps. |
 | PC Controls | Lock, sleep, restart or shut down the PC. |
 | Settings | Change the weather city, review permissions or manage paired devices. |
 
-**Coming from v4.0?** The new menu replaces the More tab. Automations, My PCs, Live Screen and Widget Studio are no longer in the menu. Leave scheduling disabled on Windows if you have saved schedules you don't want to run.
+**Uninstall an app** — In Applications, tap **Uninstall…**, select an app and request removal. Review the app and device in NEXUS Control within 90 seconds. Remote input pauses during approval. Decline unexpected requests. Removal can erase app data or affect other apps in the same package. Follow any additional Windows prompts. For an unmatched desktop installer, finish in **Settings → Installed apps**. Refresh the list afterward.
 
 ## Troubleshooting
 
-- **Connection is not private** — Check that your DuckDNS hostname resolves to this PC's local address. Wait for **Server Online** and scan a fresh QR code. Do not bypass the certificate warning.
-- **Port 5000 is occupied or the old version opens** — Closing the window keeps NEXUS in the system tray. Right-click its tray icon, choose **Quit NEXUS**, then open one copy and check the version in the title bar.
-- **Remote or Files is unavailable** — Stop the server, enable the required permissions on Windows and start it again. Select **Open Inbox and Outbox folder** on the PC to access transferred files.
+- **Can't connect after switching Wi-Fi?** Connect both devices to the same trusted network. NEXUS retries when the PC address changes. Allow time for DuckDNS to update. Check the hostname and network if a certificate warning appears. Never bypass it.
+- **Port 5000 occupied or old version showing?** Choose **Quit NEXUS** in the tray, then open one copy and check its version.
+- **Remote or Files unavailable?** Stop the server, enable the required permissions on Windows and click **Start Server**. Permissions apply to all paired devices and reset when you quit.
+- **Missing app?** NEXUS reads Windows desktop and Store registrations. Portable programs and shortcuts requiring custom arguments may be missing. Some system apps cannot be removed.
 
 ## Run from source (optional)
-
-**v4.2.0 source preview** adds automatic discovery of desktop and Microsoft Store apps registered with Windows. Open **Applications** to search, select **Edit favorites** or tap **Refresh** after installing a program. **Workspaces** uses the same list. Icons come from your PC. Portable programs and shortcuts that require custom arguments may be missing. The download above is still v4.1.0.
 
 Use Windows x64 and Python 3.13. Place a Windows amd64 Caddy build with the [DuckDNS module](https://github.com/caddy-dns/duckdns) at `data/caddy-duckdns.exe`. Run these commands in PowerShell from the project root.
 

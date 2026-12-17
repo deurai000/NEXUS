@@ -185,3 +185,49 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.favorite-editor {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+#pages #uninstallMode {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  color: #ffb3b8;
+  padding: 4px;
+}
+#uninstallPanel {
+  background: #1e1929;
+  border: 1px solid #614052;
+  border-radius: 16px;
+  padding: 0 18px 12px;
+  margin-bottom: 1em;
+}
+#uninstallPanel select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+#pages #requestRemoval {
+  display: block;
+  background: #482437;
+  border-color: #804258;
+  margin-top: 14px;
+}
+#pages #requestRemoval:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#pages #removalStatus:empty {
+  display: none;
+}
+@media (max-width: 600px) {
+  #allapps .favorite-editor #catalogStatus {
+    width: 100%;
+    margin-bottom: 0;
+  }
+  #pages #uninstallMode {
+    margin: 0 auto 0 0;
+  }
+}

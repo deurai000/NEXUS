@@ -53,7 +53,10 @@
       notify(e.message);
     }
   }
-  if (["remote", "files", "settings"].includes(page)) permissions();
+  if (["remote", "files", "settings"].includes(page)) {
+    permissions();
+    window.addEventListener("nexus-reconnected", permissions);
+  }
   if (page === "remote") {
     const pad = $("#pad"),
       pointers = new Map();
@@ -204,6 +207,7 @@
     $("#outputDevice").onchange = (e) => outputs(e.target.value);
     $("#loadAudio").onclick = () => outputs();
     outputs();
+    window.addEventListener("nexus-reconnected", () => outputs());
   }
   if (page === "files") {
     const upload = $("#upload"),
@@ -340,6 +344,7 @@
       }
     }
     $("#reloadFiles").onclick = refresh;
+    window.addEventListener("nexus-reconnected", refresh);
     const clip = $("#clip");
     async function clipboard(action) {
       try {
