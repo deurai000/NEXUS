@@ -33,7 +33,7 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 2.0.0")
+        self.setWindowTitle("NEXUS Control · 2.0.1")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)
@@ -245,7 +245,7 @@ class NexusDesktop(QWidget):
         environment.insert("NEXUS_CLIPBOARD", "1" if self.allow_clipboard.isChecked() else "0")
         self.server.setProcessEnvironment(environment)
 
-        self.server.start(sys.executable, ["-u", str(BASE_DIR / "start_nexus.py")])
+        self.server.start(str(Path(sys.executable).with_name("pythonw.exe")), ["-u", str(BASE_DIR / "start_nexus.py")])
 
     # Server process started
 

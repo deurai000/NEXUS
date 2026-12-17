@@ -162,7 +162,10 @@ def start_nexus():
         proxy_env = trusted.proxy_environment(network["ip"]) if secure else None
         print("Starting Flask backend...", flush=True)
 
-        backend = subprocess.Popen([sys.executable, "-u", "app.py"], cwd=BASE_DIR)
+        backend = subprocess.Popen(
+            [sys.executable, "-u", "app.py"], cwd=BASE_DIR,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
 
         wait_for_port(backend, 5000, "Flask")
 
@@ -172,6 +175,7 @@ def start_nexus():
             [caddy, "run", "--config", "Caddyfile", "--adapter", "caddyfile"],
             cwd=BASE_DIR,
             env=proxy_env,
+            creationflags=subprocess.CREATE_NO_WINDOW,
             stdout=subprocess.DEVNULL if secure else None,
             stderr=subprocess.DEVNULL if secure else None,
         )
@@ -230,6 +234,7 @@ def start_nexus():
                     ],
                     cwd=BASE_DIR,
                     timeout=15,
+                    creationflags=subprocess.CREATE_NO_WINDOW,
                 )
 
                 if result.returncode == 0:

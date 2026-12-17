@@ -65,5 +65,5 @@ with zipfile.ZipFile(out/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel=4)
 compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 subprocess.run([str(compiler), '/nologo', '/target:winexe','/platform:x64',
                 '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',
-                '/resource:payload.zip,payload','/out:NEXUS-Setup-2.0.0.exe',
+                '/resource:payload.zip,payload','/out:NEXUS-Setup-2.0.1.exe',
                 str(root/'Setup.cs')],cwd=out,check=True)

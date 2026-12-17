@@ -4,7 +4,7 @@ using System.IO.Compression;
 using System.Windows.Forms;
 using System.Reflection;
 using System.Diagnostics;
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
 [assembly: AssemblyProduct("NEXUS")]
 class Setup {
     [STAThread]
@@ -15,7 +15,7 @@ class Setup {
                               Path.Combine(root, "Programs", "NEXUS");
         string stage = target + "-" + Guid.NewGuid();
         try {
-            if (!test && MessageBox.Show("Install NEXUS 2.0.0 for this account?\n" + target +
+            if (!test && MessageBox.Show("Install NEXUS 2.0.1 for this account?\n" + target +
                 "\n\nCreates a Start menu shortcut. Startup is optional.", "NEXUS Setup",
                 MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
             if (Directory.Exists(target)) throw new IOException("NEXUS is already installed. Existing files were left intact.");

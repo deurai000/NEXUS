@@ -1,8 +1,10 @@
-# NEXUS 2.0.0
+# NEXUS 2.0.1
 
 Control a Windows PC from a paired browser over HTTPS.
 
 ## Release notes
+
+- Server startup and proxy reloads run without a console window. For source checkouts, launch desktop.py with .venv/Scripts/pythonw.exe.
 
 - Home has favorite apps, quick workspaces, system readings, media, display and power controls. Widget Studio chooses visible cards.
 - Use the sidebar or Home, Remote, Files, Workspaces and More on mobile. More includes Applications, System Monitor, Media, Displays, Windows, Widget Studio and Settings.
@@ -12,7 +14,7 @@ Control a Windows PC from a paired browser over HTTPS.
 
 ## Windows setup
 
-Quit previous instances. For a fresh x64 installation use the unsigned NEXUS-Setup-2.0.0.exe and open NEXUS from Start. Existing installations are left untouched. For a source checkout use desktop.py and the project virtual environment instead.
+Quit previous instances. For a fresh x64 installation use the unsigned NEXUS-Setup-2.0.1.exe and open NEXUS from Start. Existing installations are left untouched. For a source checkout use desktop.py and the project virtual environment instead.
 
 Configure DuckDNS HTTPS with your own hostname and token if needed. DNS publishes the private IP and certificate hostname. Local certificate mode requires trusting the local Caddy root. Keep port forwarding off.
 
