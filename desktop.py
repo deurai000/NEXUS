@@ -37,7 +37,7 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 4.1.0")
+        self.setWindowTitle("NEXUS Control · 4.2.0")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)

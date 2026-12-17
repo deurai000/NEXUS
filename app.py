@@ -18,7 +18,7 @@ from waitress import serve
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
-from controllers import routines, screen
+from controllers import applications, routines, screen
 from controllers.applications import launch_application
 from controllers.auth import (
     REMEMBER_DAYS,
@@ -227,6 +227,26 @@ def power_control():
     except OSError:
         return jsonify(error="Windows declined the power request"), 503
     return jsonify(success=True, message="Power request sent")
+
+
+@app.route("/api/applications", methods=["GET", "POST"])
+def application_list():
+    if not authenticated():
+        abort(401)
+    refresh = request.method == "POST"
+    if refresh:
+        validate_csrf()
+    return jsonify(applications.listing(refresh))
+
+
+@app.get("/api/applications/<app_id>/icon")
+def application_icon(app_id):
+    if not authenticated():
+        abort(401)
+    png = applications.app_icon(app_id)
+    if not png:
+        abort(404)
+    return app.response_class(png, mimetype="image/png")
 
 
 # Application launcher API

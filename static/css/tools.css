@@ -139,13 +139,6 @@ textarea {
 #custom label {
   margin: 0.65em 0;
 }
-#pages .apps {
-  margin-bottom: 2em;
-  gap: 0.65em;
-}
-#pages .apps button {
-  font-size: 0.94em;
-}
 #pages #stats canvas {
   height: min(42vh, 360px);
 }
@@ -389,13 +382,6 @@ body.focus #remote .stack {
   #toast {
     bottom: 100px;
     width: max-content;
-  }
-  #pages .apps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  #pages .apps button {
-    font-size: 0.84em;
-    padding: 0.6em 0.15em;
   }
   #pages #pad {
     height: 36dvh;

@@ -183,41 +183,7 @@
         : "Slide to move · Tap to click";
     };
   }
-  if (page === "allapps") {
-    const favorites = all("#favorites input");
-    const initial = read(
-      "favorites",
-      favorites.slice(0, 8).map((b) => b.value),
-    );
-    const launchers = all("#allapps [data-app]");
-    function renderFavorites() {
-      const dest = $("#apps .apps");
-      const others = $("#allapps > .apps");
-      for (const button of launchers) {
-        const favorite = favorites.some(
-          (box) => box.value === button.dataset.app && box.checked,
-        );
-        (favorite ? dest : others).append(button);
-      }
-      $("#apps").hidden = !dest.children.length;
-    }
-    favorites.forEach((box) => {
-      box.checked = initial.includes(box.value);
-      box.onchange = () => {
-        const selected = favorites.filter((b) => b.checked);
-        if (selected.length > 8) {
-          box.checked = false;
-          return notify("Choose up to eight favorites.");
-        }
-        store(
-          "favorites",
-          selected.map((b) => b.value),
-        );
-        renderFavorites();
-      };
-    });
-    renderFavorites();
-  }
+  if (page === "allapps") setupApplications(read, store);
   if (page === "audio") {
     async function outputs(id) {
       const select = $("#outputDevice");
@@ -404,7 +370,9 @@
     });
     refresh();
   }
-  if (page === "spaces") {
+  if (page === "spaces") loadAppCatalog(setupWorkspaces);
+  function setupWorkspaces(catalog, limited) {
+    const { select, nameOf } = workspacePicker(catalog, limited);
     const colors = {
       Violet: "#c1a4ff",
       Orange: "#ffb567",
@@ -412,7 +380,7 @@
       Blue: "#79baff",
       Pink: "#ff96cb",
     };
-    let spaces = read("workspaces.v2", [
+    const defaults = [
       {
         name: "Development",
         apps: ["vscode", "chrome", "terminal"],
@@ -420,7 +388,12 @@
         color: "Blue",
       },
       { name: "Study", apps: ["notepad", "calculator"], icon: "notebook-pen" },
-    ]);
+    ];
+    const installed = new Set(catalog.map((app) => app.id));
+    let spaces = read(
+      "workspaces.v2",
+      defaults.filter((space) => space.apps.every((id) => installed.has(id))),
+    );
     const form = $("#createSpace"),
       fields = ["spaceName", "spaceIcon", "spaceColor"],
       runStatus = $("#runStatus");
@@ -431,13 +404,11 @@
       form.reset();
       $("#editorTitle").textContent =
         i < 0 ? "New workspace" : "Edit workspace";
+      select(i < 0 ? [] : spaces[i].apps);
       if (i < 0) return;
       const s = spaces[i];
       const values = [s.name, s.icon || "layers", s.color || "Violet"];
       fields.forEach((id, j) => ($("#" + id).value = values[j]));
-      all(".choices input[type=checkbox]")
-        .filter((b) => form.contains(b))
-        .forEach((b) => (b.checked = s.apps.includes(b.value)));
       form.scrollIntoView({ block: "start" });
     }
     async function run(s) {
@@ -450,11 +421,11 @@
         for (const [i, app] of s.apps.entries()) {
           if (state.cancel) break;
           runStatus.textContent =
-            "Opening " + app + " · " + (i + 1) + " / " + s.apps.length;
+            "Opening " + nameOf(app) + " · " + (i + 1) + " / " + s.apps.length;
           try {
             await api("launch", { app_id: app });
           } catch {
-            errors.push(app);
+            errors.push(nameOf(app));
           }
         }
       } finally {
@@ -485,7 +456,7 @@
       b.className = "workspace";
       b.style.setProperty("--tint", colors[s.color] || colors.Violet);
       b.append(symbol(s.icon || "layers"), s.name);
-      b.title = s.apps.join(", ");
+      b.title = s.apps.map(nameOf).join(", ");
       b.onclick = () => run(s);
       return b;
     }
@@ -506,7 +477,7 @@
         };
         row.append(workspaceButton(s), change, remove);
         const detail = document.createElement("small");
-        detail.textContent = s.apps.join(" · ");
+        detail.textContent = s.apps.map(nameOf).join(" · ");
         list.append(row, detail);
       });
     }
@@ -514,8 +485,14 @@
     form.onsubmit = (e) => {
       e.preventDefault();
       const [raw, icon, color] = fields.map((id) => $("#" + id).value);
-      const name = raw.trim(),
-        apps = all("#createSpace input:checked").map((b) => b.value);
+      const name = raw.trim();
+      const selected = all("#createSpace input:checked").map((b) => b.value);
+      // Preserve the original launch order when editing an older workspace.
+      const previous = spaces[editing]?.apps || [];
+      const apps = [
+        ...previous.filter((id) => selected.includes(id)),
+        ...selected.filter((id) => !previous.includes(id)),
+      ];
       if (!name || !apps.length || apps.length > 6)
         return notify("Enter a name and select 1–6 apps.");
       if (

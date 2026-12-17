@@ -315,8 +315,6 @@ async function command(path, fields) {
     notify(e.message);
   }
 }
-for (const b of all("[data-app]"))
-  b.onclick = () => command("launch", { app_id: b.dataset.app });
 for (const b of all("[data-window]"))
   b.onclick = () => command("windows/control", { action: b.dataset.window });
 for (const b of all("[data-mode]"))

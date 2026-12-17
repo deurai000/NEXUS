@@ -12,12 +12,11 @@
 <link rel="stylesheet" href="/static/css/dashboard.css">
 <link rel="stylesheet" href="/static/css/tools.css">
 <link rel="stylesheet" href="/static/css/pages.css">
+{% if page in ['allapps','spaces'] %}<link rel="stylesheet" href="/static/css/applications.css">{% endif %}
 </head>
 <body data-page="{{page}}">
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/dashboard.svg#{{name}}"/></svg>{% endmacro %}
 {% macro tool(name,label,attrs='') %}<button class="tool" title="{{label}}" aria-label="{{label}}" {{attrs|safe}}>{{icon(name)}}</button>{% endmacro %}
-{% set apps=[('chrome','Chrome','globe'),('vscode','VS Code','code-xml'),('terminal','Terminal','terminal'),('explorer','Explorer','folder'),('github','GitHub','git-branch'),('xampp','XAMPP','network'),('notepad','Notepad','notebook-pen'),('taskmanager','Tasks','activity'),('calculator','Calculator','calculator'),('chatgpt','ChatGPT','messages-square'),('phpmyadmin','phpMyAdmin','database')] %}
-{% macro launcher(items) %}<div class="apps">{% for id,label,ico in items %}<button data-app="{{id}}"><i>{{icon(ico)}}</i>{{label}}</button>{% endfor %}</div>{% endmacro %}
 {% macro heading(ico,label,target='') %}<h2>{{icon(ico)}}{{label}}{% if target %}{{tool('arrow-right','Open '+label,'data-open="'+target+'"')}}{% endif %}</h2>{% endmacro %}
 <aside id="sidebar" inert aria-label="Navigation">
 <div class="brand"><svg viewBox="0 0 64 60" aria-hidden="true"><defs><linearGradient id="n" x2="0.4" y2="1"><stop stop-color="#ee83ff"/><stop offset=".5" stop-color="#9950ff"/><stop offset="1" stop-color="#5442e8"/></linearGradient></defs><path fill="url(#n)" d="M3 53 12 10Q14 2 22 3L43 32 49 4H62L53 49Q51 57 43 56L22 27 16 55Z"/><path fill="#381481" d="M22 27 16 55H3L8 31ZM43 32 49 4H62L57 27Z" opacity=".44"/></svg><div><b>NEXUS</b>PC Controller</div></div>
@@ -51,7 +50,25 @@
 {% elif page in ['remote','spaces','files'] %}
 {% include "tools.html" %}
 {% elif page == 'allapps' %}
-<div id="allapps"><div id="apps"><h2>Favorites</h2><div class="apps"></div></div><h2>Other applications</h2>{{launcher(apps)}}<details><summary>Edit favorites</summary><small>Choose up to eight apps for Favorites.</small><div class="choices" id="favorites">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div></details></div>
+<div id="allapps">
+  <div class="catalog-bar">
+    <input type="search" id="appSearch" placeholder="Search applications" aria-label="Search applications" autocomplete="off">
+    <button type="button" id="scanApps" disabled>{{icon('rotate-cw')}}Refresh</button>
+  </div>
+  <div class="favorite-editor">
+    <p id="catalogStatus" role="status">Finding apps on your PC…</p>
+    <button type="button" id="editFavorites" hidden aria-pressed="false">Edit favorites</button>
+  </div>
+  {% for key, label in [('pinned','Favorites'), ('installed','Windows apps'), ('web','Web shortcuts')] %}
+  <section class="catalog-group" hidden>
+    <h2>{{label}} <small></small></h2>
+    <div class="app-grid" id="{{key}}"></div>
+  </section>
+  {% endfor %}
+  <template id="appTile">
+    <button class="app-launch" type="button"><span class="app-label"></span></button>
+  </template>
+</div>
 {% elif page == 'stats' %}
 <div id="stats"><p id="details">Reading system information…</p>
 <div class="graphs">
@@ -74,7 +91,7 @@
 <button>Search</button><button type="button" id="forget">Clear location</button></form>
 <p id="place" role="status"></p><div id="results"></div>
 <small>City searches and weather requests go to <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Your selection is saved on this device.</small>
-<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p>Connected to {{host}} · NEXUS 4.1.0</p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
+<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p>Connected to {{host}} · NEXUS 4.2.0</p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
 {% endif %}
 </div>
 {% endif %}
@@ -85,6 +102,7 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
+{% if page in ['allapps','spaces'] %}<script src="/static/js/applications.js"></script>{% endif %}
 {% if page in ['remote','files','spaces','allapps','audio','settings'] %}
 <script src="/static/js/tools.js"></script>
 {% endif %}

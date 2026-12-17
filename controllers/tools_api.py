@@ -6,7 +6,7 @@ import pywintypes
 from flask import Blueprint, abort, jsonify, request, send_file
 
 from . import exchange, remote, sharing
-from .applications import APPLICATIONS, WEBSITES, launch_application
+from .applications import launch_application, listed
 
 
 def create_tools(authenticated, csrf_token):
@@ -76,7 +76,7 @@ def create_tools(authenticated, csrf_token):
     def workspace():
         ids = request.form.getlist("app")
         if not 1 <= len(ids) <= 6 or len(set(ids)) != len(ids) or any(
-                key not in APPLICATIONS and key not in WEBSITES for key in ids):
+                not listed(key) for key in ids):
             raise ValueError("Select up to six different applications.")
         failed = []
         for key in ids:
