@@ -1,0 +1,22 @@
+<div id="screen" hidden>
+  <div class="line"><h2>{{icon('monitor-play')}}Live Screen</h2><small id="liveState" role="status">Disconnected</small></div>
+  <div class="viewer">
+    <div id="placeholder">{{icon('monitor-play')}}<b>View your PC here</b>
+      <p>In NEXUS Control, click Share Screen and choose this device and a monitor. Then connect below.</p>
+    </div>
+    <img id="liveFrame" alt="Shared Windows display" hidden draggable="false">
+  </div>
+  <div class="row">
+    <button id="connectView" class="primary">Connect</button>
+    <button id="stopView" hidden>Stop sharing</button>
+    <button id="saveFrame" disabled>{{icon('camera')}}Screenshot</button>
+    <button id="expandView" disabled>{{icon('maximize-2')}}Expand</button>
+  </div>
+  <div class="row">
+    <label>Image quality<select id="quality"><option value="data">Low · 800 px</option><option value="balanced" selected>Balanced · 1280 px</option><option value="detail">High · 1920 px</option></select></label>
+    <label>Refresh limit<select id="fps"><option value="2">2 fps</option><option selected value="5">5 fps</option><option value="9">9 fps</option></select></label>
+    <label>Pointer mode<select id="tapMode" disabled><option value="">View only</option><option value="move">Position</option><option value="click">Left click</option><option value="double">Double-click</option><option value="secondary">Right click</option></select></label>
+  </div>
+  <small id="liveHint">No audio. Screenshots save the displayed frame on this device.</small>
+  <form id="liveType" class="row" hidden><input id="liveText" aria-label="Text for focused PC field" placeholder="Text for focused PC field" required maxlength="512" autocomplete="off"><button>Send</button><button type="button" id="liveEnter">Enter</button></form>
+</div>

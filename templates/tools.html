@@ -1,0 +1,56 @@
+{% if page == 'remote' %}
+<div id="remote" class="page">
+  <div class="panel padPanel">
+    <div class="line"><h2>{{icon('touchpad')}}Touchpad</h2><button id="focusPad">Expand</button></div>
+    <small data-access="input"></small>
+    <div id="pad" aria-label="Touchpad">{{icon('touchpad')}}<b id="gesture">Slide to move · Tap to click</b><small>Use two fingers to scroll</small></div>
+    <div class="row"><button data-key="click">Left click</button><button data-key="double">Double</button><button data-key="secondary">Right click</button><button id="drag" aria-pressed="false">Drag</button></div>
+    <label class="row">Speed <input id="speed" type="range" min="0.5" max="4" step="0.1" value="1.8"><output>1.8×</output></label>
+    <small id="remoteStatus" role="status"></small>
+  </div>
+  <div class="stack">
+    <section class="panel">
+      {{heading('keyboard','Keyboard')}}
+      <small>Focus a text field on the PC before sending.</small>
+      <form id="typeForm" class="row"><input id="typed" autocomplete="off" autocapitalize="off" maxlength="512" aria-label="Text to type" placeholder="Type on your PC" required><button class="primary">Send</button></form>
+      <div class="row">{% for key,label in [('left','←'),('right','→'),('back','⌫'),('space','Space'),('enter','Enter'),('escape','Esc')] %}<button data-key="{{key}}">{{label}}</button>{% endfor %}</div>
+      <div class="actions">{% for key,label in [('copy','Ctrl + C'),('paste','Ctrl + V'),('switch','Alt + Tab'),('undo','Ctrl + Z')] %}<button data-key="{{key}}">{{label}}</button>{% endfor %}</div>
+    </section>
+    <section class="panel">{{heading('presentation','Presentation')}}
+      <div class="actions">{% for key,label in [('previous_slide','← Previous'),('next_slide','Next →'),('present','Start · F5'),('end_show','End · Esc')] %}<button data-key="{{key}}">{{label}}</button>{% endfor %}</div>
+    </section>
+  </div>
+</div>
+{% elif page == 'files' %}
+<div id="files" class="page">
+  <div class="stack">
+    <section class="panel">{{heading('upload','Send to PC')}}<small data-access="files"></small>
+    <form id="upload"><label id="dropzone">{{icon('folder-sync')}}<b>Choose files or drop them here</b><small>Photos, audio, video, documents and ZIP · 50 MB each</small><input type="file" multiple required aria-label="Choose files"></label>
+    <button class="primary">Send to Inbox</button></form>
+    <progress id="progress" max="100" value="0" hidden></progress><p id="transferStatus" role="status"></p>
+    </section>
+    <section class="panel"><div class="line">{{heading('download','From PC')}}<button id="reloadFiles">Refresh</button></div><div id="outbox"></div></section>
+  </div>
+  <div class="stack">
+    <section class="panel">{{heading('clipboard','Shared clipboard')}}<small data-access="clipboard"></small>
+      <textarea id="clip" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="Paste text here to send it to the PC" aria-label="Clipboard text"></textarea>
+      <div class="row"><button id="readClip">Get PC text</button><button id="pushClip">Send to PC</button><button id="copyClip">Copy here</button></div>
+      <small>Text only · Cleared when you leave this page</small>
+    </section>
+    <section class="panel"><div class="line">{{heading('history','Transfer history')}}<button id="clearLog">Clear</button></div><small>Last 30 transfers on this browser</small><div id="history"></div></section>
+  </div>
+</div>
+{% elif page == 'spaces' %}
+<div id="spaces" class="page">
+  <section class="panel">{{heading('layers','Your workspaces')}}<small>One tap launches your apps.</small><div id="savedSpaces"></div><p id="runStatus" role="status"></p><button id="cancelRun" hidden>Stop remaining actions</button></section>
+  <form id="createSpace" class="panel">
+    <h2 id="editorTitle">New workspace</h2>
+    <label>Name<input id="spaceName" placeholder="Workspace name" maxlength="32" required></label>
+    <div class="row"><label>Icon<select id="spaceIcon">{% for k in ['layers','code-xml','notebook-pen','music-2','rocket','monitor','presentation'] %}<option value="{{k}}">{{k|replace('-xml','')|replace('-',' ')|title}}</option>{% endfor %}</select></label>
+    <label>Color<select id="spaceColor">{% for color in ['Violet','Blue','Green','Orange','Pink'] %}<option>{{color}}</option>{% endfor %}</select></label></div>
+    <p>Choose up to six applications</p>
+    <div class="choices">{% for id,label,ico in apps %}<label><input type="checkbox" value="{{id}}">{{label}}</label>{% endfor %}</div>
+    <div class="row"><button class="primary">Save workspace</button><button type="button" id="cancelEdit">Reset</button></div>
+  </form>
+</div>
+{% endif %}

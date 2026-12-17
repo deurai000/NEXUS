@@ -1,0 +1,92 @@
+#sidebar nav button {
+  padding: 0.44em 0.85em;
+}
+#sidebar .brand {
+  margin-bottom: 1em;
+}
+#week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 1em;
+}
+#pages #week button {
+  font-size: 0.9em;
+  min-width: 0;
+  padding: 0;
+}
+#pages #week button[aria-pressed="true"] {
+  background: linear-gradient(130deg, #684fec, #46368d);
+  border-color: #ab91ff;
+}
+.job,
+.currentHost {
+  padding: 1em;
+  background: #101423;
+  border-radius: 1em;
+  border: 1px solid #303756;
+  margin: 1em 0;
+  overflow-wrap: anywhere;
+}
+.job b,
+.currentHost b {
+  display: block;
+  font-size: 1.07em;
+  margin-bottom: 0.4em;
+}
+.job .row:empty {
+  display: none;
+}
+.job .row {
+  margin: 1em 0 0;
+}
+#pages .job button,
+#pages .job a {
+  min-width: 70px;
+  font-size: 0.92em;
+}
+#pages #jobNotice {
+  font-size: 0.95em;
+  color: #ffbf89;
+}
+#pages #jobNotice.ready {
+  color: #67eead;
+}
+#shareJob {
+  margin: 0.9em 0;
+}
+.currentHost {
+  display: flex;
+  align-items: center;
+  gap: 1.1em;
+  background: linear-gradient(110deg, #163637, #14192e);
+}
+.currentHost div {
+  min-width: 0;
+}
+.currentHost svg {
+  font-size: 1.6em;
+  color: #57efb1;
+}
+#pages #computers a {
+  margin: 0.3em 0;
+}
+#pages #automation select {
+  max-width: 100%;
+}
+@media (max-width: 480px) {
+  #pages #week button {
+    font-size: 0.77em;
+  }
+  #week {
+    gap: 2px;
+  }
+  #pages #automation .panel {
+    padding: 13px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  #sidebar nav button {
+    padding: 10px;
+  }
+}

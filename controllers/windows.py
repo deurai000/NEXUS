@@ -1,5 +1,6 @@
 import ctypes
 import threading
+
 import screen_brightness_control as sbc
 
 control_lock = threading.Lock()

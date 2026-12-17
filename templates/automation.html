@@ -1,0 +1,47 @@
+<div id="automation" hidden class="page">
+  <div class="stack">
+    <section class="panel">
+      <div class="line">{{heading('calendar-clock','Scheduled workspaces')}}<button id="syncJobs">Refresh</button></div>
+      <small id="pcTime"></small><p id="jobNotice" role="status"></p>
+      <div id="jobList"></div>
+    </section>
+    <section class="panel">
+      {{heading('history','Run history')}}
+      <small>Last 30 runs on this PC</small><div id="runLog"></div>
+    </section>
+  </div>
+  <div class="stack">
+    <form id="jobForm" class="panel">
+      <h2 id="jobTitle">{{icon('clock')}}New schedule</h2>
+      <label>Workspace<select id="routineSpace" required></select></label>
+      <small id="jobSummary"></small>
+      <label>Start time on this PC<input id="jobTime" type="time" value="09:00" required></label>
+      <p>Repeat weekly</p>
+      <div id="week">{% for day in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<button type="button" data-day="{{loop.index0}}" aria-pressed="{{'true' if loop.index0 < 5 else 'false'}}">{{day}}</button>{% endfor %}</div>
+      <div class="row"><button class="primary" id="saveJob">Save schedule</button><button type="button" id="cancelJob">Reset</button></div>
+      <small>Schedules keep a copy of these settings. The PC must be awake with NEXUS running. Missed runs are skipped.</small>
+    </form>
+    <section class="panel">
+      {{heading('layers','Shared workspaces')}}
+      <small>Share the selected workspace with other devices paired to this PC. Import a copy to edit it here.</small>
+      <button id="shareJob">Share selected workspace</button>
+      <div id="sharedList"></div>
+    </section>
+  </div>
+</div>
+<div id="computers" class="page" hidden>
+  <section class="panel">
+    {{heading('monitor-pc','My computers')}}
+    <div class="currentHost">{{icon('monitor-check')}}<div><small>Current PC</small><b id="activeName"></b><small id="activeUrl"></small></div></div>
+    <div id="otherPCs"></div>
+    <a href="/devices">Manage paired devices →</a>
+    <button data-open="settings">Permissions</button>
+  </section>
+  <form id="addPC" class="panel">
+    {{heading('monitor','Add a PC')}}
+    <label>Nickname<input id="pcNickname" maxlength="32" placeholder="Studio laptop" required></label>
+    <label>Dashboard address<input id="pcAddress" type="url" placeholder="https://my-pc.duckdns.org:8443" required></label>
+    <small>Use a trusted NEXUS address. Pair with each PC separately via QR. Saved links stay in this browser and never include a pairing code.</small>
+    <div class="row"><button class="primary">Save PC</button></div>
+  </form>
+</div>

@@ -1,5 +1,10 @@
-import psutil
 import os
+import socket
+import time
+
+import psutil
+
+from controllers.gpu import monitor
 
 
 def get_system_stats():
@@ -11,8 +16,14 @@ def get_system_stats():
 
     battery = psutil.sensors_battery()
 
+    traffic = psutil.net_io_counters()
+
     return {
+        "host": socket.gethostname(),
+        "network_bytes": traffic.bytes_sent + traffic.bytes_recv,
+        "sample_time": time.monotonic(),
         "cpu": cpu,
+        "gpu": monitor.read(),
         "ram": ram.percent,
         "ram_used": round(ram.used / (1024**3), 2),
         "ram_total": round(ram.total / (1024**3), 2),

@@ -1,0 +1,43 @@
+<div id="custom" class="page" hidden>
+  <section class="panel">
+    <div class="line">{{heading('blocks','Widget Studio')}}<button data-open="home">View Home →</button></div>
+    <small>Drag a grip or use the arrows. Changes apply immediately in this browser.</small>
+    <div id="widgetOrder">
+    {% for id,label in widgets %}
+    <div class="widgetRow" data-id="{{id}}">
+      <button class="grip" aria-label="Drag {{label}}">{{icon('grip-vertical')}}</button>
+      <label><input type="checkbox" value="{{id}}" checked>{{label}}</label>
+      <select aria-label="Width of {{label}}"><option value="1">Normal</option><option value="2">Wide</option><option value="3">Full</option></select>
+      <button data-step="-1" aria-label="Move {{label}} up">↑</button><button data-step="1" aria-label="Move {{label}} down">↓</button>
+    </div>
+    {% endfor %}
+    </div>
+    <small>Wide and full cards adapt to the available columns. Phones use one column.</small>
+  </section>
+  <div class="stack">
+    <section class="panel">
+      {{heading('layers','Saved layouts')}}
+      <div id="layoutPreview" aria-label="Desktop layout preview"></div>
+      <form id="saveLayout" class="row"><input id="layoutName" maxlength="32" required placeholder="Layout name" aria-label="Layout name"><button class="primary">Save</button></form>
+      <div id="savedLayouts"></div>
+      <div class="row"><button id="exportLayout">Export JSON</button><button id="importLayout">Import JSON</button><button id="resetLayout">Reset</button></div>
+      <input type="file" accept=".json,application/json" hidden id="layoutFile">
+    </section>
+    <section class="panel">
+      {{heading('rocket','Custom shortcuts')}}
+      <small>Pin up to six page or app buttons to the Home shortcuts card.</small>
+      <form id="newShortcut">
+        <label>Label<input required id="shortcutName" maxlength="18" placeholder="Open editor"></label>
+        <div class="row">
+          <select aria-label="Shortcut destination" id="shortcutTarget">
+          <optgroup label="Pages">{% for id,ico,label in pages[1:] %}<option value="page:{{id}}">{{label}}</option>{% endfor %}</optgroup>
+          <optgroup label="Applications">{% for id,label,ico in apps %}<option value="app:{{id}}">{{label}}</option>{% endfor %}</optgroup>
+          </select>
+          <select aria-label="Shortcut icon" id="shortcutIcon">{% for id in ['rocket','monitor','layers','music-2','touchpad','keyboard','folder-sync','monitor-play'] %}<option value="{{id}}">{{id|replace('-',' ')|title}}</option>{% endfor %}</select>
+        </div>
+        <button class="primary">Add shortcut</button>
+      </form>
+      <div id="editLinks"></div>
+    </section>
+  </div>
+</div>

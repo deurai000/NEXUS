@@ -63,6 +63,19 @@ self.addEventListener("fetch", event => {
                     and connected to the network.</p>
 
                     <a href="/">Reconnect</a>
+                    <script>
+                        async function retry() {
+                            try {
+                                const r = await fetch('/api/health', {cache:'no-store'});
+                                if (r.ok && (await r.json()).application === 'NEXUS') {
+                                    location.reload();
+                                    return;
+                                }
+                            } catch {}
+                            setTimeout(retry, 4000);
+                        }
+                        retry();
+                    </script>
                 </body>
                 </html>`,
                 {

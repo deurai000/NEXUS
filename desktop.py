@@ -1,27 +1,33 @@
-import sys
-import secrets
 import json
-import urllib.request
-import qrcode
+import os
+import secrets
 import subprocess
-
-from pathlib import Path
+import sys
+import urllib.request
 from io import BytesIO
+from pathlib import Path
 from urllib.parse import urlencode
 
-from PySide6.QtCore import Qt, QProcess, QProcessEnvironment, QTimer
-from PySide6.QtGui import QPixmap
-
+import qrcode
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QWidget,
-    QLabel,
-    QPushButton,
-    QVBoxLayout,
-    QPlainTextEdit,
+    QCheckBox,
     QDialog,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMenu,
     QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QSystemTrayIcon,
+    QVBoxLayout,
+    QWidget,
 )
+
+from controllers import exchange, startup, trusted
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -31,7 +37,24 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control")
+        self.setWindowTitle("NEXUS Control · 4.1.0")
+        self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
+        self.quitting = False
+        self.retry = QTimer(self)
+        self.retry.setSingleShot(True)
+        self.retry.timeout.connect(self.start_server)
+        self.retry_delay = 3000
+        self.tray = QSystemTrayIcon(self.windowIcon(), self)
+        self.menu = QMenu(self)
+        self.menu.addAction("Show NEXUS", self.restore_window)
+        self.stop_share_action = self.menu.addAction("Stop sharing", self.stop_sharing)
+        self.stop_share_action.setVisible(False)
+        self.menu.addAction("Quit NEXUS", self.quit_app)
+        self.tray.setContextMenu(self.menu)
+        self.tray.setToolTip("NEXUS · PC Controller")
+        self.tray.activated.connect(self.tray_click)
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray.show()
         self.resize(600, 500)
 
         self.server = QProcess(self)
@@ -71,8 +94,30 @@ class NexusDesktop(QWidget):
 
         layout.addWidget(title)
         layout.addWidget(self.status)
+        self.autostart = QCheckBox("Start NEXUS and its server at Windows sign-in")
+        self.autostart.setChecked(startup.enabled())
+        self.autostart.clicked.connect(self.toggle_startup)
+        layout.addWidget(self.autostart)
+        self.allow_input = QCheckBox("Allow paired devices to control mouse and keyboard")
+        self.allow_clipboard = QCheckBox("Allow paired devices to read and replace clipboard text")
+        self.allow_routines = QCheckBox("Allow paired devices to schedule workspace launches on this PC")
+        self.allow_files = QCheckBox("Allow paired devices to send files and read Outbox")
+        self.transfer_button = QPushButton("Open Inbox and Outbox folder")
+        self.transfer_button.clicked.connect(self.open_transfer)
+        for control in (self.allow_input, self.allow_files, self.allow_clipboard, self.allow_routines, self.transfer_button):
+            layout.addWidget(control)
+        self.dns_button = QPushButton("Configure DuckDNS HTTPS")
+        self.dns_button.clicked.connect(self.configure_dns)
+        layout.addWidget(self.dns_button)
         layout.addWidget(self.start_button)
         layout.addWidget(self.pair_button)
+        self.share_button = QPushButton("Share Screen")
+        self.share_button.setEnabled(False)
+        self.share_button.clicked.connect(self.toggle_sharing)
+        self.share_timer = QTimer(self)
+        self.share_timer.setSingleShot(True)
+        self.share_timer.timeout.connect(self.clear_sharing)
+        layout.addWidget(self.share_button)
         layout.addWidget(self.stop_button)
         layout.addWidget(self.logs)
 
@@ -124,10 +169,79 @@ class NexusDesktop(QWidget):
             }
         """)
 
+    def open_transfer(self):
+        try:
+            exchange.folder("Inbox")
+            exchange.folder("Outbox")
+            os.startfile(exchange.ROOT)
+        except (ValueError, OSError):
+            QMessageBox.warning(self, "File transfer", "Cannot open the transfer folder.")
+
+    def toggle_startup(self, checked):
+        try:
+            startup.set_enabled(checked)
+        except OSError as error:
+            self.autostart.setChecked(startup.enabled())
+            QMessageBox.warning(self, "Startup", str(error))
+
+    def restore_window(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def tray_click(self, reason):
+        if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
+            self.restore_window()
+
+    def quit_app(self):
+        self.quitting = True
+        self.retry.stop()
+        if self.close():
+            QApplication.quit()
+        else:
+            self.quitting = False
+
+    def configure_dns(self):
+        host, ok = QInputDialog.getText(self, "Trusted HTTPS", "Your DuckDNS hostname",
+                                        text=trusted.hostname() or "")
+        if not ok:
+            return False
+        try:
+            host = trusted.validate_host(host)
+        except ValueError:
+            QMessageBox.warning(self, "DuckDNS", "Enter a full name such as my-pc.duckdns.org")
+            return False
+        token, ok = QInputDialog.getText(
+            self, "NEXUS - Trusted HTTPS",
+            f"Enter the DuckDNS token for {host}.\n"
+            "Windows encrypts it for your account. Starting the server publishes\n"
+            "the hostname and private IP in DNS and requests a public certificate.",
+            QLineEdit.EchoMode.Password,
+        )
+        if not ok:
+            return False
+        try:
+            trusted.store_token(token.strip())
+            trusted.HOST_FILE.write_text(host, encoding="ascii")
+        except Exception:
+            QMessageBox.warning(self, "DuckDNS", "Could not save token. Check the value.")
+            return False
+        self.logs.appendPlainText("Token saved. Start the server to apply it.")
+        return True
+
     # Start NEXUS server
 
     def start_server(self):
 
+        if trusted.hostname() and not trusted.SECRET.exists():
+            if not self.configure_dns():
+                return
+        self.retry.stop()
+        self.allow_input.setEnabled(False)
+        self.allow_clipboard.setEnabled(False)
+        self.allow_routines.setEnabled(False)
+        self.allow_files.setEnabled(False)
+        self.dns_button.setEnabled(False)
         self.logs.clear()
 
         self.status.setText("Starting Server...")
@@ -141,9 +255,13 @@ class NexusDesktop(QWidget):
 
         environment.insert("NEXUS_MANAGEMENT_TOKEN", self.management_token)
 
+        environment.insert("NEXUS_INPUT", "1" if self.allow_input.isChecked() else "0")
+        environment.insert("NEXUS_FILES", "1" if self.allow_files.isChecked() else "0")
+        environment.insert("NEXUS_CLIPBOARD", "1" if self.allow_clipboard.isChecked() else "0")
+        environment.insert("NEXUS_ROUTINES", "1" if self.allow_routines.isChecked() else "0")
         self.server.setProcessEnvironment(environment)
 
-        self.server.start(sys.executable, ["-u", str(BASE_DIR / "start_nexus.py")])
+        self.server.start(str(Path(sys.executable).with_name("pythonw.exe")), ["-u", str(BASE_DIR / "start_nexus.py")])
 
     # Server process started
 
@@ -234,6 +352,78 @@ class NexusDesktop(QWidget):
 
             QMessageBox.critical(self, "Pairing Error", str(error))
 
+    def screen_request(self, payload=None):
+        headers = {"X-Nexus-Management-Token": self.management_token,
+                   "Content-Type": "application/json"}
+        req = urllib.request.Request(
+            "http://127.0.0.1:5000/api/local/screen",
+            data=None if payload is None else json.dumps(payload).encode(),
+            headers=headers,
+        )
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=3) as response:
+            return json.loads(response.read())
+
+    def clear_sharing(self):
+        self.share_timer.stop()
+        self.share_button.setText("Share Screen")
+        self.share_button.setStyleSheet("")
+        self.stop_share_action.setVisible(False)
+        self.tray.setToolTip("NEXUS · PC Controller")
+
+    def stop_sharing(self):
+        try:
+            self.screen_request({"stop": True})
+        except OSError:
+            self.stop_server()
+        self.clear_sharing()
+
+    def toggle_sharing(self):
+        if self.share_timer.isActive():
+            self.stop_sharing()
+            return
+        if self.status.text() != "Server Online":
+            return
+        try:
+            choices = self.screen_request()
+            viewers = {f"{d['name']} · #{d['id']}": d['id'] for d in choices['devices']}
+            monitors = {}
+            for d in choices["displays"]:
+                l, t, r, b = d["box"]
+                monitors[f"{d['name']} · {r-l} × {b-t}"] = d["name"]
+            if not viewers or not monitors:
+                QMessageBox.information(self, "Screen sharing", "Pair a device and connect a display first.")
+                return
+            viewer, ok = QInputDialog.getItem(self, "Share Screen", "Choose a paired device",
+                                              list(viewers), 0, False)
+            if not ok:
+                return
+            display, ok = QInputDialog.getItem(self, "Share Screen", "Display to share",
+                                               list(monitors), 0, False)
+            if not ok:
+                return
+            confirm = QMessageBox(self)
+            confirm.setTextFormat(Qt.TextFormat.PlainText)
+            confirm.setWindowTitle("Allow screen sharing?")
+            confirm.setText(f"Share {display} with {viewer} for 10 minutes?\n\n"
+                            "Everything on that display will be visible, including notifications. "
+                            "The viewer can save screenshots. Stop sharing here or in the tray.")
+            confirm.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+            confirm.setDefaultButton(QMessageBox.No)
+            if confirm.exec() != QMessageBox.Yes:
+                return
+            result = self.screen_request({"device": viewers[viewer], "monitor": monitors[display]})
+            self.share_timer.start(result["seconds"] * 1000)
+            self.share_button.setText(f"Stop sharing · {viewer[:36]}")
+            self.share_button.setStyleSheet("background-color:#ae2048;")
+            self.stop_share_action.setVisible(True)
+            self.tray.setToolTip("NEXUS · Screen sharing enabled")
+            self.tray.showMessage("Screen sharing enabled", "Use Stop sharing in the tray to end access.")
+        except (ValueError, KeyError, OSError) as error:
+            self.stop_sharing()
+            QMessageBox.warning(self, "Screen sharing unavailable", str(error))
+
+
     def check_pairing_requests(self):
         if self.approval_active:
             return
@@ -256,6 +446,8 @@ class NexusDesktop(QWidget):
             with opener.open(request, timeout=2) as response:
                 result = json.loads(response.read())
 
+            if self.share_timer.isActive() and not result.get("sharing"):
+                self.clear_sharing()
             pending = result.get("requests", [])
 
             if not pending:
@@ -307,6 +499,10 @@ class NexusDesktop(QWidget):
 
     def stop_server(self):
 
+        if self.retry.isActive():
+            self.retry.stop()
+            self.server_stopped()
+            return
         self.status.setText("Stopping Server...")
         self.status.setStyleSheet("color: #f59e0b;")
 
@@ -349,7 +545,20 @@ class NexusDesktop(QWidget):
 
     # Server stopped
 
-    def server_stopped(self, *args):
+    def server_stopped(self, code=0, *args):
+        self.share_button.setEnabled(False)
+        self.clear_sharing()
+        if code == 75 and not self.quitting and self.stop_button.isEnabled():
+            self.status.setText("Network unavailable · reconnecting")
+            self.pair_button.setEnabled(False)
+            self.retry.start(self.retry_delay)
+            self.retry_delay = min(60000, self.retry_delay * 2)
+            return
+        self.allow_input.setEnabled(True)
+        self.allow_clipboard.setEnabled(True)
+        self.allow_routines.setEnabled(True)
+        self.allow_files.setEnabled(True)
+        self.dns_button.setEnabled(True)
 
         self.status.setText("Server Offline")
         self.status.setStyleSheet("color: #ef4444;")
@@ -372,9 +581,11 @@ class NexusDesktop(QWidget):
 
             if self.stop_button.isEnabled():
 
+                self.retry_delay = 3000
                 self.status.setText("Server Online")
                 self.status.setStyleSheet("color: #22c55e;")
 
+                self.share_button.setEnabled(True)
                 self.pair_button.setEnabled(True)
 
     # Handle server errors
@@ -389,6 +600,11 @@ class NexusDesktop(QWidget):
     # Handle application closing
 
     def closeEvent(self, event):
+        if not self.quitting and self.tray.isVisible() and QSystemTrayIcon.isSystemTrayAvailable():
+            event.ignore()
+            self.hide()
+            self.tray.showMessage("NEXUS", "Running in the tray. Choose Quit NEXUS to exit.")
+            return
 
         if self.server.state() != QProcess.ProcessState.NotRunning:
 
@@ -410,9 +626,30 @@ class NexusDesktop(QWidget):
 
 if __name__ == "__main__":
 
+    import win32api
+    import win32event
+    import winerror
+
+    # A second launch signals the existing controller instead of competing for ports.
+    wake = win32event.CreateEvent(None, False, False, r"Local\NEXUS.Controller.Show")
+    if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
+        win32event.SetEvent(wake)
+        sys.exit(0)
     app = QApplication(sys.argv)
 
     window = NexusDesktop()
-    window.show()
+    def check_wake():
+        if win32event.WaitForSingleObject(wake, 0) == win32event.WAIT_OBJECT_0:
+            window.restore_window()
+
+    wake_timer = QTimer(window)
+    wake_timer.timeout.connect(check_wake)
+    wake_timer.start(500)
+    if "--startup" in sys.argv:
+        if not window.tray.isVisible():
+            window.show()
+        QTimer.singleShot(0, window.start_server)
+    else:
+        window.show()
 
     sys.exit(app.exec())
