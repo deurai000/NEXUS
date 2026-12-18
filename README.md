@@ -1,47 +1,50 @@
-# NEXUS
+# NEXUS · Windows PC Controller
 
-Use your phone or tablet to control a nearby Windows PC over the same trusted network. Open NEXUS on Windows and pair from your mobile browser.
+Use a phone or tablet as a touchpad, presentation remote, and system monitor for a nearby Windows PC. Pair once in a mobile browser, then switch between controls without installing a mobile app.
 
-[Windows installers and release notes](https://github.com/deurai000/NEXUS/releases)
+**Windows x64** · **Python 3.13** · **Flask** · **PySide6** · [Windows releases](https://github.com/deurai000/NEXUS/releases)
 
-## Set up v4.2.0
+| Navigation | Remote control | System monitor |
+| :---: | :---: | :---: |
+| ![NEXUS navigation menu on a phone](docs/home.png) | ![Touchpad, speed control and keyboard shortcuts](docs/remote.png) | ![CPU, GPU and memory graphs](docs/stats.png) |
 
-1. Run `NEXUS-Setup-4.2.0.exe` on Windows x64. The installer is unsigned, includes Python and leaves existing installations untouched.
-2. Open **NEXUS** from Start. Select **Configure DuckDNS HTTPS** and enter your own [DuckDNS](https://www.duckdns.org/) hostname and token. The server starts after setup and whenever you open the configured controller.
-3. Wait for **Server Online**. Click **Pair New Device**, scan the QR code within two minutes, name your device and approve the matching request on Windows.
-4. Optionally enable **Start NEXUS and its server at Windows sign-in**. Closing the window keeps NEXUS in the tray. Choose **Quit NEXUS** to exit.
+*Mobile screenshots from the v4.2.0 interface. Connection state, permissions, and performance readings are simulated.*
 
-Keep tokens and QR codes private. DuckDNS publishes the PC's local IP address in DNS. Leave router port forwarding off.
+## What you can do
 
-## Using NEXUS
-
-Home shows the time and date. Tap **Set weather location** to choose a city for [Open-Meteo](https://open-meteo.com/) weather. The bottom-left corner shows connection status and a shortcut to PC controls. Tap **☰** to open a page.
-
-| Page | Controls |
+| Task | How it works |
 | --- | --- |
-| Applications | Search detected Windows apps, tap to launch or use **Edit favorites** to save up to eight. **Refresh** rescans Windows. |
-| System Monitor | Tap any live graph to expand or restore it. CPU, GPU, RAM, storage, network and battery curves use actual samples. |
-| Remote | Touchpad, keyboard and presentation controls. |
-| Media | Playback, volume and audio output. |
-| Files | Upload to Inbox, download from Outbox or share clipboard text. |
-| Displays | Projection mode and brightness on supported monitors. |
-| Windows | Move, snap or minimize the active window. |
-| Workspaces | Save and launch groups of up to six apps. |
-| PC Controls | Lock, sleep, restart or shut down the PC. |
-| Settings | Change the weather city, review permissions or manage paired devices. |
+| Give a presentation | Move the pointer, scroll with two fingers, type into the focused window, or advance slides from **Remote**. |
+| Launch a workspace | Search installed apps, pin up to eight favorites, or launch a group of up to six apps. |
+| Monitor performance | Expand a live chart to inspect CPU, GPU, memory, storage, network traffic, or battery readings. |
+| Manage a desk setup | Switch audio output, control playback, adjust supported displays, and snap the active window. |
+| Move files and text | Upload to **Inbox**, download from **Outbox**, or share clipboard text after enabling the relevant permission on Windows. |
+| Finish a session | Lock, sleep, restart, or shut down the PC from **PC Controls**. |
 
-**Uninstall an app** — In Applications, tap **Uninstall…**, select an app and request removal. Review the app and device in NEXUS Control within 90 seconds. Remote input pauses during approval. Decline unexpected requests. Removal can erase app data or affect other apps in the same package. Follow any additional Windows prompts. For an unmatched desktop installer, finish in **Settings → Installed apps**. Refresh the list afterward.
+## Connect your first device
 
-## Troubleshooting
+Use a trusted local network. Both devices need to reach each other. The standard setup uses DuckDNS and Caddy for HTTPS and requires internet access for DNS and certificate setup.
 
-- **Can't connect after switching Wi-Fi?** Connect both devices to the same trusted network. NEXUS retries when the PC address changes. Allow time for DuckDNS to update. Check the hostname and network if a certificate warning appears. Never bypass it.
-- **Port 5000 occupied or old version showing?** Choose **Quit NEXUS** in the tray, then open one copy and check its version.
-- **Remote or Files unavailable?** Stop the server, enable the required permissions on Windows and click **Start Server**. Permissions apply to all paired devices and reset when you quit.
-- **Missing app?** NEXUS reads Windows desktop and Store registrations. Portable programs and shortcuts requiring custom arguments may be missing. Some system apps cannot be removed.
+1. On Windows x64, open the [v4.2.0 release](https://github.com/deurai000/NEXUS/releases/tag/v4.2.0). The bundled installer includes Python and is **unsigned**. Review the source installation option below if you prefer to build your own environment.
+2. Open **NEXUS** from Start. Choose **Configure DuckDNS HTTPS** and supply your own DuckDNS hostname and token.
+3. When **Server Online** appears, select **Pair New Device**. Scan the QR code within two minutes and name your device in the browser.
+4. Check the request on the PC. Approve only the device you just paired. Open the navigation menu on your phone to choose a control.
 
-## Run from source (optional)
+Closing the desktop window leaves NEXUS in the system tray. Use **Quit NEXUS** to exit. Starting the server at Windows sign-in is optional.
 
-Use Windows x64 and Python 3.13. Place a Windows amd64 Caddy build with the [DuckDNS module](https://github.com/caddy-dns/duckdns) at `data/caddy-duckdns.exe`. Run these commands in PowerShell from the project root.
+## Security and privacy
+
+Treat a paired device as a remote control for your signed-in Windows session. Someone using it could interact with open applications and interrupt work.
+
+- **Keep access local.** Leave router port forwarding disabled. DuckDNS publishes the PC's local IP address in DNS. Never proceed through a certificate warning.
+- **Protect pairing details.** Keep QR codes, tokens, and the local `data/` directory private. Review paired devices in **Settings** and revoke access for lost or unused devices.
+- **Limit permissions.** Stop the server before changing remote input, file transfer, or clipboard permissions. Enable only what you need, then restart the server. These permissions apply to all paired devices and reset when NEXUS quits.
+- **Review removal requests on Windows.** App removal requires local approval within 90 seconds. Remote input pauses during review. Decline unexpected requests. Uninstalling may remove app data or affect other apps in the same package.
+- **Weather is optional.** Choosing a city enables weather requests to [Open-Meteo](https://open-meteo.com/).
+
+## Run from source
+
+Install Python 3.13 on Windows x64. Place a Windows amd64 Caddy build containing the [DuckDNS module](https://github.com/caddy-dns/duckdns) at `data/caddy-duckdns.exe` in the cloned repository. Run the following in PowerShell from the repository root.
 
 ```powershell
 py -3.13 -m venv .venv
@@ -49,3 +52,24 @@ py -3.13 -m venv .venv
 if (!(Test-Path config.py)) { Copy-Item config.example.py config.py }
 .\.venv\Scripts\pythonw.exe desktop.py
 ```
+
+Continue from step 2 above. Keep local configuration, generated keys, and the device database out of Git.
+
+## How it works
+
+The mobile browser connects over HTTPS to Caddy. Caddy forwards requests to Waitress and Flask on the PC's loopback interface. The Windows desktop app manages pairing, server startup, and local approvals.
+
+| Component | Responsibility |
+| --- | --- |
+| [Desktop app](desktop.py) | PySide6 control panel, system tray, and server lifecycle |
+| [Web app](app.py) | Flask routes, session checks, and request validation |
+| [Controllers](controllers/) | Pairing, device authorization, and Windows integrations |
+| [Templates](templates/) and [static assets](static/) | Browser interface, touch gestures, and charts |
+| [Tests](tests/) | Pairing, permission checks, file transfers, and controller behavior |
+
+## Troubleshooting
+
+- **Cannot reconnect after a network change?** Confirm both devices are on the same trusted network. Allow time for DuckDNS to update and verify the hostname.
+- **Port 5000 is busy or an older version opens?** Quit NEXUS from the system tray, then launch a single copy and check its version.
+- **An app is missing?** Select **Refresh** in Applications. Portable apps and shortcuts with custom arguments may require manual launch.
+- **A control is disabled?** Check permissions in the Windows controller. A pending app removal request also pauses remote input.
