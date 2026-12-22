@@ -65,6 +65,7 @@ SHORTCUTS = {
     "switch": (vk.VK_MENU, vk.VK_TAB), "undo": (vk.VK_CONTROL, ord("Z")),
     "previous_slide": (vk.VK_PRIOR,), "next_slide": (vk.VK_NEXT,),
     "present": (vk.VK_F5,), "end_show": (vk.VK_ESCAPE,),
+    "present_current": (vk.VK_SHIFT, vk.VK_F5), "fullscreen": (vk.VK_F11,),
 }
 
 

@@ -1,0 +1,86 @@
+#pages #presentation {
+  max-width: 850px;
+  margin: auto;
+  display: grid;
+  align-content: center;
+  gap: clamp(1rem, 4vh, 2.5rem);
+  text-align: center;
+}
+.show-clock, .show-controls {
+  min-width: 0;
+}
+#timerState {
+  font-size: 0.85rem;
+  color: #bbb7d6;
+  letter-spacing: 0.08em;
+}
+#timerState.running {
+  color: #59ecb8;
+}
+#elapsed {
+  display: block;
+  font: 300 min(16vw, 13vh, 7rem)/1.25 "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.15em;
+}
+.timer-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.slide-pair, .show-actions {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#presentation .slide-pair button {
+  min-height: clamp(96px, 21dvh, 230px);
+  flex-direction: column;
+  font-size: clamp(1.1rem, 3vw, 1.6rem);
+  gap: 0.5em;
+  touch-action: manipulation;
+}
+.slide-pair .icon {
+  width: 2em;
+  height: 2em;
+}
+.show-actions {
+  margin: 0.8rem 0;
+}
+#presentation .show-actions button {
+  font-size: 0.94rem;
+  gap: 0.25rem;
+  flex-direction: column;
+}
+.show-actions small, #showStatus {
+  color: #bebad9;
+}
+#showStatus {
+  display: block;
+  min-height: 2.8em;
+  line-height: 1.4;
+}
+#presentation button:disabled {
+  cursor: default;
+}
+@media (min-width: 700px) {
+  .show-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  #pages #presentation {
+    grid-template-columns: 2fr 3fr;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0;
+  }
+  #elapsed { font-size: min(7vw, 14vh); }
+  #presentation .slide-pair button {
+    flex-direction: row;
+    min-height: 60px;
+    font-size: 1rem;
+  }
+  .slide-pair .icon { width: 1.2em; height: 1.2em; }
+  #presentation .show-actions button { padding: 0.35rem; }
+  .show-actions { gap: 0.35rem; margin: 0.4rem 0; }
+  #presentation .timer-actions button { font-size: 0.85rem; padding: 0.4rem; }
+}

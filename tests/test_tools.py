@@ -145,6 +145,24 @@ class ToolsTests(unittest.TestCase):
             self.assertEqual(self.post("input", {"action": "text", "text": "x"}).status_code, 204)
             self.assertEqual(self.post("input", {"action": "text", "text": "xy"}).status_code, 409)
 
+    def test_presentation_shortcuts_and_authorization(self):
+        vk = remote.vk
+        expected = {"previous_slide": [vk.VK_PRIOR], "next_slide": [vk.VK_NEXT],
+                    "present": [vk.VK_F5], "present_current": [vk.VK_SHIFT, vk.VK_F5],
+                    "fullscreen": [vk.VK_F11], "end_show": [vk.VK_ESCAPE]}
+        with patch.object(remote, "win32api") as api:
+            for action, keys in expected.items():
+                with self.subTest(action=action):
+                    api.reset_mock()
+                    with patch.dict(os.environ, NEXUS_INPUT="0"):
+                        self.assertEqual(self.post("input", {"action": action}).status_code, 403)
+                    api.keybd_event.assert_not_called()
+                    self.assertEqual(self.post("input", {"action": action}).status_code, 204)
+                    events = api.keybd_event.call_args_list
+                    self.assertEqual([e.args[0] for e in events], keys + keys[::-1])
+                    self.assertEqual([bool(e.args[2] & vk.KEYEVENTF_KEYUP) for e in events],
+                                     [False] * len(keys) + [True] * len(keys))
+
     def test_workspace(self):
         with patch.object(tools_api,"launch_application",return_value={"success":True}) as run:
             self.assertEqual(self.post("workspace",dict(app=["chrome","unknown"])).status_code,400)

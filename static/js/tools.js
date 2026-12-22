@@ -57,6 +57,7 @@
     permissions();
     window.addEventListener("nexus-reconnected", permissions);
   }
+  if (page === "presentation") setupPresentation(send);
   if (page === "remote") {
     const pad = $("#pad"), status = $("#remoteStatus");
     const pointers = new Map(), pending = [];
