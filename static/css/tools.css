@@ -212,6 +212,45 @@ textarea {
 #typeForm input {
   flex: 4;
 }
+#keyboard .keyGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.42rem;
+  margin-block: 0.65rem;
+}
+#keyboard .modifiers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#keyboard .shortcuts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#keyboard .keyGrid button {
+  padding: 0.4em 0.12em;
+  font-size: 0.88rem;
+}
+#keyboard [data-special="space"],
+#keyboard [data-special="enter"] {
+  grid-column: span 2;
+}
+#keyboard button[aria-pressed="true"] {
+  background: #593ab3;
+  border-color: #c7baff;
+}
+#keyboard button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+#keyboard summary {
+  padding: 0.85rem 0;
+  color: #ded5ff;
+  cursor: pointer;
+  border-top: 1px solid #383751;
+}
+#keyStatus {
+  display: block;
+  min-height: 1.4em;
+  color: #c1b4ff;
+}
 #remoteStatus,
 [data-access],
 #transferStatus {

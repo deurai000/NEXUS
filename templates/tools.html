@@ -9,12 +9,36 @@
     <small id="remoteStatus" role="status"></small>
   </div>
   <div class="stack">
-    <section class="panel">
+    <section class="panel" id="keyboard" data-combinations='{{ combinations|tojson }}'>
       {{heading('keyboard','Keyboard')}}
       <small>Focus a text field on the PC before sending.</small>
-      <form id="typeForm" class="row"><input id="typed" autocomplete="off" autocapitalize="off" maxlength="512" aria-label="Text to type" placeholder="Type on your PC" required><button class="primary">Send</button></form>
-      <div class="row">{% for key,label in [('left','←'),('right','→'),('back','⌫'),('space','Space'),('enter','Enter'),('escape','Esc')] %}<button data-key="{{key}}">{{label}}</button>{% endfor %}</div>
-      <div class="actions">{% for key,label in [('copy','Ctrl + C'),('paste','Ctrl + V'),('switch','Alt + Tab'),('undo','Ctrl + Z')] %}<button data-key="{{key}}">{{label}}</button>{% endfor %}</div>
+      <form id="typeForm" class="row">
+        <input id="typed" autocomplete="off" autocapitalize="off" maxlength="512" aria-label="Text to type" placeholder="Type on your PC" required>
+        <button class="primary" id="sendText">Send</button>
+      </form>
+      <small id="keyStatus" role="status"></small>
+      <div class="keyGrid modifiers" aria-label="Modifiers" role="group">
+        {% for name in ['Ctrl','Shift','Alt'] %}
+        <button data-modifier="{{name|lower}}" aria-pressed="false">{{name}}</button>
+        {% endfor %}
+      </div>
+      <div class="keyGrid">
+        {% for key,label in [('escape','Esc'),('tab','Tab'),('back','⌫'),('delete','Del'),('home','Home'),('up','↑'),('end','End'),('pageup','PgUp'),('left','←'),('down','↓'),('right','→'),('pagedown','PgDn'),('space','Space'),('enter','Enter')] %}
+        <button data-special="{{key}}" aria-label="{{'Backspace' if key == 'back' else key}}">{{label}}</button>
+        {% endfor %}
+      </div>
+      <details>
+        <summary>Function keys · F1–F12</summary>
+        <div class="keyGrid">{% for n in range(1,13) %}<button data-special="f{{n}}">F{{n}}</button>{% endfor %}</div>
+      </details>
+      <details>
+        <summary>Shortcuts</summary>
+        <div class="keyGrid shortcuts">
+          {% for key,label in [('copy','Copy'),('paste','Paste'),('cut','Cut'),('select_all','Select all'),('undo','Undo'),('redo','Redo'),('save','Save'),('find','Find'),('switch','Alt + Tab'),('reverse_switch','Alt + Shift + Tab')] %}
+          <button data-key="{{key}}">{{label}}</button>
+          {% endfor %}
+        </div>
+      </details>
     </section>
     <section class="panel">{{heading('presentation','Presentation')}}
       <div class="actions">{% for key,label in [('previous_slide','← Previous'),('next_slide','Next →'),('present','Start · F5'),('end_show','End · Esc')] %}<button data-key="{{key}}">{{label}}</button>{% endfor %}</div>

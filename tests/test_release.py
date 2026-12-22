@@ -37,6 +37,15 @@ class ReleaseTests(unittest.TestCase):
                 self.assertTrue(client.get("/api/connection").json["connected"])
                 stats.assert_not_called()
 
+    def test_keyboard_layout(self):
+        with patch.object(app, "authenticated", return_value=True):
+            html = app.app.test_client().get("/remote").get_data(as_text=True)
+            for key in app.remote.KEYS:
+                self.assertIn(f'data-special="{key}"', html)
+            for name in app.remote.MODIFIERS:
+                self.assertIn(f'data-modifier="{name}"', html)
+            self.assertIn("ctrl+shift", html)
+
     def test_application_access(self):
         client = app.app.test_client()
         url = "/api/applications"
