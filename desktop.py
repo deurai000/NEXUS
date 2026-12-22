@@ -1,6 +1,8 @@
 import json
 import os
 import secrets
+import sqlite3
+from datetime import datetime
 import sys
 import urllib.request
 from io import BytesIO
@@ -19,6 +21,9 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMenu,
+    QListWidget,
+    QTabWidget,
+    QHBoxLayout,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -27,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from controllers import exchange, startup, trusted
+from controllers import auth, exchange, startup, trusted
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -48,15 +53,18 @@ class NexusDesktop(QWidget):
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         self.menu = QMenu(self)
         self.menu.addAction("Show NEXUS", self.restore_window)
+        self.tray_start = self.menu.addAction("Start server", self.start_server)
+        self.tray_stop = self.menu.addAction("Stop server", self.stop_server)
+        self.menu.aboutToShow.connect(self.sync_tray)
         self.stop_share_action = self.menu.addAction("Stop sharing", self.stop_sharing)
         self.stop_share_action.setVisible(False)
         self.menu.addAction("Quit NEXUS", self.quit_app)
         self.tray.setContextMenu(self.menu)
-        self.tray.setToolTip("NEXUS · PC Controller")
+        self.tray.setToolTip("NEXUS · Server Offline")
         self.tray.activated.connect(self.tray_click)
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray.show()
-        self.resize(600, 500)
+        self.resize(640, 490)
 
         self.server = QProcess(self)
         self.management_token = secrets.token_urlsafe(32)
@@ -78,6 +86,7 @@ class NexusDesktop(QWidget):
         title.setStyleSheet("font-size: 36px; font-weight: bold;")
 
         self.status = QLabel("Server Offline")
+        self.status.setWordWrap(True)
         self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.start_button = QPushButton("Start Server")
@@ -95,34 +104,69 @@ class NexusDesktop(QWidget):
 
         layout.addWidget(title)
         layout.addWidget(self.status)
-        self.autostart = QCheckBox("Start NEXUS and its server at Windows sign-in")
+        controls = QHBoxLayout()
+        controls.addWidget(self.start_button)
+        controls.addWidget(self.stop_button)
+        layout.addLayout(controls)
+        self.tabs = QTabWidget()
+        layout.addWidget(self.tabs)
+        pages = []
+        for name in ("Overview", "Permissions", "Devices", "Activity"):
+            page = QWidget()
+            pages.append(QVBoxLayout(page))
+            self.tabs.addTab(page, name)
+        overview, permissions, devices, activity = pages
+        hint = QLabel("Stop the server to change access for all paired devices.")
+        hint.setWordWrap(True)
+        permissions.addWidget(hint)
+        self.autostart = QCheckBox("Start NEXUS at Windows sign-in")
         self.autostart.setChecked(startup.enabled())
         self.autostart.clicked.connect(self.toggle_startup)
-        layout.addWidget(self.autostart)
-        self.allow_power = QCheckBox("PC power controls · Allow lock, sleep, restart and shutdown")
-        self.allow_projection = QCheckBox("Display projection · Allow changes to active screens")
-        self.allow_input = QCheckBox("Allow paired devices to control mouse and keyboard")
-        self.allow_clipboard = QCheckBox("Allow paired devices to read and replace clipboard text")
-        self.allow_routines = QCheckBox("Allow paired devices to schedule workspace launches on this PC")
-        self.allow_files = QCheckBox("Allow paired devices to send files and read Outbox")
+        overview.addWidget(self.autostart)
+        self.allow_power = QCheckBox("PC power controls")
+        self.allow_power.setToolTip("Allow lock, sleep, restart and shutdown")
+        self.allow_projection = QCheckBox("Display projection")
+        self.allow_input = QCheckBox("Control mouse and keyboard")
+        self.allow_clipboard = QCheckBox("Read and replace clipboard text")
+        self.allow_routines = QCheckBox("Schedule workspace launches")
+        self.allow_files = QCheckBox("Send files and read Outbox")
         self.transfer_button = QPushButton("Open Inbox and Outbox folder")
         self.transfer_button.clicked.connect(self.open_transfer)
-        for control in (self.allow_power, self.allow_projection, self.allow_input, self.allow_files, self.allow_clipboard, self.allow_routines, self.transfer_button):
-            layout.addWidget(control)
+        for control in (self.allow_power, self.allow_projection, self.allow_input, self.allow_files, self.allow_clipboard, self.allow_routines):
+            permissions.addWidget(control)
+        permissions.addStretch()
+        overview.addWidget(self.transfer_button)
         self.dns_button = QPushButton("Configure DuckDNS HTTPS")
         self.dns_button.clicked.connect(self.setup_https)
-        layout.addWidget(self.dns_button)
-        layout.addWidget(self.start_button)
-        layout.addWidget(self.pair_button)
+        overview.addWidget(self.dns_button)
+        overview.addWidget(self.pair_button)
         self.share_button = QPushButton("Share Screen")
         self.share_button.setEnabled(False)
         self.share_button.clicked.connect(self.toggle_sharing)
         self.share_timer = QTimer(self)
         self.share_timer.setSingleShot(True)
         self.share_timer.timeout.connect(self.clear_sharing)
-        layout.addWidget(self.share_button)
-        layout.addWidget(self.stop_button)
-        layout.addWidget(self.logs)
+        overview.addWidget(self.share_button)
+        overview.addStretch()
+        self.device_summary = QLabel()
+        devices.addWidget(self.device_summary)
+        self.device_list = QListWidget()
+        devices.addWidget(self.device_list)
+        actions = QHBoxLayout()
+        refresh = QPushButton("Refresh")
+        refresh.clicked.connect(self.refresh_devices)
+        actions.addWidget(refresh)
+        self.revoke = QPushButton("Revoke access")
+        self.revoke.setEnabled(False)
+        self.revoke.clicked.connect(self.revoke_selected)
+        self.device_list.currentRowChanged.connect(lambda row: self.revoke.setEnabled(row >= 0))
+        actions.addWidget(self.revoke)
+        devices.addLayout(actions)
+        self.tabs.currentChanged.connect(self.tab_changed)
+        activity.addWidget(self.logs)
+        clear = QPushButton("Clear activity")
+        clear.clicked.connect(self.logs.clear)
+        activity.addWidget(clear)
 
         self.setLayout(layout)
 
@@ -144,14 +188,20 @@ class NexusDesktop(QWidget):
             QWidget {
                 background-color: #111827;
                 color: white;
+                font-family: "Segoe UI";
                 font-size: 16px;
             }
 
+            QTabWidget::pane { border: 1px solid #374151; }
+            QTabBar::tab { padding: 10px 14px; background: #1f2937; color: #cbd5e1; }
+            QTabBar::tab:selected { background: #4338ca; color: white; }
+            QListWidget::item { padding: 9px; }
+            QListWidget::item:selected { background: #4338ca; color: white; }
             QPushButton {
                 background-color: #2563eb;
                 border: none;
                 border-radius: 10px;
-                padding: 15px;
+                padding: 10px;
             }
 
             QPushButton:hover {
@@ -171,6 +221,49 @@ class NexusDesktop(QWidget):
                 font-size: 12px;
             }
         """)
+
+    def set_status(self, text):
+        self.status.setText(text)
+        self.tray.setToolTip(f"NEXUS · {text}")
+
+    def sync_tray(self):
+        self.tray_start.setEnabled(self.start_button.isEnabled())
+        self.tray_stop.setEnabled(self.stop_button.isEnabled())
+
+    def tab_changed(self, index):
+        if index == 2:
+            self.refresh_devices()
+
+    def refresh_devices(self):
+        self.device_list.clear()
+        try:
+            rows = auth.get_devices() if auth.DB_PATH.is_file() else []
+        except (sqlite3.Error, OSError):
+            self.device_summary.setText("Could not load devices. Try Refresh.")
+            return
+        self.device_summary.setText(f"Authorized devices ({len(rows)})" if rows else "No authorized devices")
+        for row in rows:
+            seen = datetime.fromtimestamp(row["last_seen"]).strftime("%Y-%m-%d %H:%M")
+            name = " ".join(row["device_name"].split())
+            self.device_list.addItem(f"#{row['id']}   {name}   ·   Last seen {seen}")
+            item = self.device_list.item(self.device_list.count() - 1)
+            item.setData(Qt.ItemDataRole.UserRole, row["id"])
+
+    def revoke_selected(self):
+        item = self.device_list.currentItem()
+        if item is None:
+            return
+        device_id = item.data(Qt.ItemDataRole.UserRole)
+        answer = QMessageBox.question(
+            self, "Revoke access", f"Revoke device #{device_id}? It will need to pair again.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            auth.revoke_device(device_id)
+        except sqlite3.Error:
+            QMessageBox.warning(self, "Devices", "Could not revoke access. Try again.")
+        self.refresh_devices()
 
     def open_transfer(self):
         try:
@@ -214,7 +307,7 @@ class NexusDesktop(QWidget):
         if configured:
             self.start_server()
         else:
-            self.status.setText("Configure DuckDNS HTTPS to start automatically")
+            self.set_status("Configure DuckDNS HTTPS to start automatically")
             self.logs.appendPlainText("For local certificate mode, use Start Server.")
 
     def setup_https(self):
@@ -270,7 +363,7 @@ class NexusDesktop(QWidget):
             needs_config = True
         if needs_config:
             self.server_stopped()
-            self.status.setText("Check DuckDNS settings")
+            self.set_status("Check DuckDNS settings")
             return
         self.allow_power.setEnabled(False)
         self.allow_projection.setEnabled(False)
@@ -282,7 +375,7 @@ class NexusDesktop(QWidget):
         self.ready_buffer = ""
         self.logs.appendPlainText("Starting NEXUS…")
 
-        self.status.setText("Starting Server...")
+        self.set_status("Starting Server...")
         self.status.setStyleSheet("color: #f59e0b;")
 
         self.start_button.setEnabled(False)
@@ -311,7 +404,7 @@ class NexusDesktop(QWidget):
             self.server.kill()
             return
 
-        self.status.setText("Initializing Server...")
+        self.set_status("Initializing Server...")
         self.status.setStyleSheet("color: #f59e0b;")
 
         self.stop_button.setEnabled(True)
@@ -413,7 +506,7 @@ class NexusDesktop(QWidget):
         self.share_button.setText("Share Screen")
         self.share_button.setStyleSheet("")
         self.stop_share_action.setVisible(False)
-        self.tray.setToolTip("NEXUS · PC Controller")
+        self.tray.setToolTip("NEXUS · Server Offline")
 
     def stop_sharing(self):
         try:
@@ -583,7 +676,7 @@ class NexusDesktop(QWidget):
         self.stopping = True
         self.retry.stop()
         self.retry_delay = 3000
-        self.status.setText("Stopping Server...")
+        self.set_status("Stopping Server...")
         self.stop_button.setEnabled(False)
         self.pair_button.setEnabled(False)
         if self.server.state() == QProcess.ProcessState.NotRunning:
@@ -599,7 +692,7 @@ class NexusDesktop(QWidget):
         self.share_button.setEnabled(False)
         self.clear_sharing()
         if code == 75 and not self.quitting and not self.stopping:
-            self.status.setText("Network unavailable · reconnecting")
+            self.set_status("Network unavailable · reconnecting")
             self.pair_button.setEnabled(False)
             self.stop_button.setEnabled(True)
             self.logs.appendPlainText(f"Retrying in {self.retry_delay // 1000}s…")
@@ -615,7 +708,7 @@ class NexusDesktop(QWidget):
         self.allow_files.setEnabled(True)
         self.dns_button.setEnabled(True)
 
-        self.status.setText("Server Offline")
+        self.set_status("Server Offline")
         self.status.setStyleSheet("color: #ef4444;")
 
         self.start_button.setEnabled(True)
@@ -640,7 +733,7 @@ class NexusDesktop(QWidget):
             if self.stop_button.isEnabled():
 
                 self.retry_delay = 3000
-                self.status.setText("Server Online")
+                self.set_status("Server Online")
                 self.status.setStyleSheet("color: #22c55e;")
 
                 self.share_button.setEnabled(True)

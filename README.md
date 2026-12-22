@@ -22,6 +22,15 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 | Move files and text | Upload to **Inbox**, download from **Outbox**, or share clipboard text after enabling the relevant permission on Windows. |
 | Finish a session | Lock, sleep, restart, or shut down the PC from **PC Controls**. |
 
+## Windows control center
+
+Start or stop the server from any tab or right-click the NEXUS tray icon. Hover over the icon to check server status. Closing the window keeps NEXUS running when the tray is available. Choose **Quit NEXUS** to exit.
+
+- **Overview** handles pairing, Windows sign-in, HTTPS, screen sharing and transfer folders.
+- **Permissions** controls access for all paired devices. Stop the server before changing permissions.
+- **Devices** lists authorized devices and their last activity. Select **Refresh** to update the list. Select a device and confirm **Revoke access** to require pairing again.
+- **Activity** shows recent server messages. Clearing the view leaves the server running.
+
 ## Share files and clipboard text
 
 Stop the server in NEXUS Control and enable file sharing, clipboard access or both. Restart the server and open **Files** on the paired device.

@@ -1,5 +1,8 @@
 import subprocess
 import uuid
+import tempfile
+from controllers import auth
+from PySide6.QtWidgets import QMessageBox
 import sys
 import unittest
 from pathlib import Path
@@ -17,6 +20,43 @@ class DesktopTests(unittest.TestCase):
         settings = patch("start_nexus.load_settings")
         self.load_settings = settings.start()
         self.addCleanup(settings.stop)
+
+    def test_device_selection_and_confirmation(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(auth, "DB_PATH", Path(folder) / "test.db"):
+            w = NexusDesktop()
+            self.addCleanup(w.tray.hide)
+            w.tabs.setCurrentIndex(2)
+            self.assertFalse(w.revoke.isEnabled())
+            auth.initialize_database()
+            tokens = [auth.authorize_device("Phone") for _ in range(2)]
+            w.refresh_devices()
+            self.assertEqual(w.device_list.count(), 2)
+            w.device_list.setCurrentRow(0)
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+                w.revoke.click()
+            self.assertEqual(len(auth.get_devices()), 2)
+            selected = auth.get_devices()[0]["id"]
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                w.revoke.click()
+            self.assertEqual(w.device_list.count(), 1)
+            self.assertFalse(w.revoke.isEnabled())
+            for token in tokens:
+                self.assertEqual(bool(auth.validate_device(token)), tokens.index(token) + 1 != selected)
+
+    def test_tray_controls_follow_server(self):
+        w = NexusDesktop()
+        self.addCleanup(w.tray.hide)
+        w.sync_tray()
+        self.assertTrue(w.tray_start.isEnabled())
+        self.assertFalse(w.tray_stop.isEnabled())
+        w.start_button.setEnabled(False)
+        w.server_started()
+        w.sync_tray()
+        self.assertFalse(w.tray_start.isEnabled())
+        self.assertTrue(w.tray_stop.isEnabled())
+        self.assertIn(w.status.text(), w.tray.toolTip())
+        w.server_stopped()
+        self.assertIn("Offline", w.tray.toolTip())
 
     def test_power_and_projection_start_disabled(self):
         w = NexusDesktop()
