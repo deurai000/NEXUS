@@ -207,52 +207,7 @@ function paint(input, value) {
   );
   input.nextElementSibling.textContent = value + "%";
 }
-const volume = $("#volume");
-let editing = false,
-  audioVersion = 0;
-function audio(data) {
-  volume.disabled = false;
-  paint(volume, data.volume);
-  $("#sound").textContent = data.muted ? "Muted" : "Windows audio output";
-  $("[data-media=mute] use").setAttribute(
-    "href",
-    "/static/dashboard.svg#" + (data.muted ? "volume-x" : "volume-2"),
-  );
-}
-async function readAudio() {
-  const version = audioVersion;
-  try {
-    const data = await api("media");
-    if (!editing && version === audioVersion) audio(data);
-  } catch {
-    $("#sound").textContent = "Audio unavailable";
-    volume.disabled = true;
-  }
-}
-async function sendMedia(action, value = "") {
-  const version = ++audioVersion;
-  try {
-    const data = await api("media/control", { action, value });
-    if (version === audioVersion) audio(data);
-  } catch (e) {
-    notify(e.message);
-    readAudio();
-  }
-}
-if (volume)
-  volume.oninput = () => {
-    editing = true;
-    paint(volume, volume.value);
-  };
-if (volume)
-  volume.onchange = async () => {
-    await sendMedia("set_volume", volume.value);
-    editing = false;
-  };
-if (volume) volume.onpointercancel = () => (editing = false);
-all("[data-media]").forEach(
-  (b) => (b.onclick = () => sendMedia(b.dataset.media)),
-);
+const readAudio = page === "audio" ? setupMedia() : null;
 function symbol(name) {
   const svg = $("#menu svg").cloneNode(true);
   svg

@@ -40,11 +40,19 @@
 <div id="pages">
 {% if page == 'audio' %}
 <div id="audio"><section id="media">{{heading('audio-lines','Media Control')}}
-<div class="album"><i>{{icon('music-2')}}</i><div><b>System Audio</b><small id="sound">Connecting…</small></div></div>
+<div class="album">
+  <i>{{icon('music-2')}}</i>
+  <div class="track">
+    <small id="playbackState" role="status">Connecting…</small>
+    <b id="trackTitle" dir="auto">Windows media</b>
+    <small id="trackArtist" dir="auto" hidden></small>
+  </div>
+</div>
 <div class="transport">
 {% for action,ico,label in [('volume_down','volume-1','Volume down'),('previous','skip-back','Previous'),('play_pause','play','Play or pause'),('next','skip-forward','Next'),('stop','square','Stop'),('volume_up','volume-2','Volume up')] %}
 {{tool(ico,label,'data-media="'+action+'"')}}
 {% endfor %}</div>
+<small id="sound">Windows audio output</small>
 <div class="slider">{{tool('volume-2','Mute or unmute','data-media="mute"')}}<input type="range" id="volume" min="0" max="100" aria-label="Volume" disabled value="0"><output>—</output></div>
 </section>
 <label>Windows audio output<select id="outputDevice"></select></label><button id="loadAudio">Refresh devices</button></div>
@@ -111,6 +119,7 @@
 <div id="confirm" hidden><p id="warning"></p><button id="approve">Confirm</button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
+{% if page == 'audio' %}<script src="/static/js/media.js"></script>{% endif %}
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
 {% if page in ['allapps','spaces'] %}<script src="/static/js/applications.js"></script>{% endif %}
 {% if page == 'presentation' %}<script src="/static/js/presentation.js"></script>{% endif %}
