@@ -58,98 +58,158 @@
     window.addEventListener("nexus-reconnected", permissions);
   }
   if (page === "remote") {
-    const pad = $("#pad"),
-      pointers = new Map();
-    let dragging = false,
-      tap = false,
-      started = 0,
-      dx = 0,
-      dy = 0,
-      scroll = 0,
-      busy = false;
-    const status = $("#remoteStatus");
-    async function input(action, fields = {}) {
-      try {
-        await send("input", new URLSearchParams({ action, ...fields }));
-        status.textContent = action === "text" ? "Text sent" : "";
-        return true;
-      } catch (e) {
-        status.textContent = e.message;
-        return false;
-      }
+    const pad = $("#pad"), status = $("#remoteStatus");
+    const pointers = new Map(), pending = [];
+    let dragging = false, scrolling = false, tap = false, started = 0;
+    let dx = 0, dy = 0, wheel = 0, busy = false, generation = 0;
+
+    function setDrag(on) {
+      dragging = on;
+      $("#drag").setAttribute("aria-pressed", String(on));
+      $("#gesture").textContent = on
+        ? "Swipe and release to drop"
+        : "Slide to move · Tap to click";
     }
-    function reset() {
+    function resetGesture() {
       pointers.clear();
-      tap = false;
-      dx = dy = scroll = 0;
+      tap = scrolling = false;
+      dx = dy = wheel = 0;
+      if (dragging) setDrag(false);
+    }
+    function cancel() {
+      generation++;
+      resetGesture();
+      pending.length = 0;
     }
     dialog.addEventListener("close", () => {
-      reset();
+      cancel();
       $("#typed").value = "";
       status.textContent = "";
     });
-    document.addEventListener("visibilitychange", reset);
-    const bounded = (n) => Math.max(-512, Math.min(512, Math.round(n)));
+    document.addEventListener("visibilitychange", cancel);
+    window.addEventListener("pagehide", cancel);
+    window.addEventListener("nexus-disconnected", cancel);
+
+    async function input(action, fields = {}) {
+      if (disconnected || document.hidden) return false;
+      const current = generation;
+      try {
+        await send("input", new URLSearchParams({ action, ...fields }));
+        if (current !== generation) return false;
+        status.textContent = action === "text" ? "Text sent" : "";
+        return true;
+      } catch (e) {
+        if (current === generation) status.textContent = e.message;
+        return false;
+      }
+    }
+
+    // Keep clicks behind motion, merging adjacent samples while a request is in flight.
+    const bounded = (n) => Math.max(-512, Math.min(512, n));
     async function flush() {
       if (busy) return;
       busy = true;
       try {
-        while (!$("#remote").hidden && (dx || dy || scroll)) {
-          const x = bounded(dx),
-            y = bounded(dy),
-            wheel = bounded(scroll);
-          dx = dy = scroll = 0;
-          const ok = wheel
-            ? await input("scroll", { y: wheel })
-            : await input("move", { x, y });
-          if (!ok) {
-            reset();
-            break;
+        while (pending.length) {
+          const item = pending[0], current = generation;
+          let { action, x, y } = item;
+          if (action === "move" || action === "scroll") {
+            x = bounded(x);
+            y = bounded(y);
+            item.x -= x;
+            item.y -= y;
           }
+          if (action === "drag" || (!item.x && !item.y)) pending.shift();
+          const fields = action === "scroll" ? { y } : x || y ? { x, y } : {};
+          if (!(await input(action, fields)) && current === generation) cancel();
         }
       } finally {
         busy = false;
       }
     }
+    function mouse(action, x = 0, y = 0) {
+      if (disconnected || document.hidden) return;
+      const last = pending.at(-1);
+      if (last?.action === action && (action === "move" || action === "scroll")) {
+        last.x += x;
+        last.y += y;
+        if (!last.x && !last.y) {
+          pending.pop();
+          return;
+        }
+      } else {
+        pending.push({ action, x, y });
+      }
+      const tail = pending.at(-1);
+      if (pending.length > 12 || Math.max(Math.abs(tail.x), Math.abs(tail.y)) > 4096) {
+        cancel();
+        status.textContent = "Gesture too large or connection slow. Try a shorter swipe.";
+        return;
+      }
+      flush();
+    }
+
     pad.oncontextmenu = (e) => e.preventDefault();
     pad.onpointerdown = (e) => {
+      if (disconnected || document.hidden || e.button !== 0) return;
+      if (pointers.size >= 2 || (pointers.size && (dragging || scrolling))) {
+        cancel();
+        return;
+      }
       pad.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, travel: 0 });
-      tap = pointers.size === 1;
-      started = performance.now();
+      if (pointers.size === 1) {
+        tap = true;
+        started = performance.now();
+      } else {
+        scrolling = true;
+        dx = dy = 0;
+      }
     };
     pad.onpointermove = (e) => {
       const p = pointers.get(e.pointerId);
-      if (!p) return;
-      const x = e.clientX - p.x,
-        y = e.clientY - p.y;
+      if (!p || (scrolling && pointers.size < 2)) return;
+      const x = e.clientX - p.x, y = e.clientY - p.y;
       p.x = e.clientX;
       p.y = e.clientY;
       p.travel += Math.hypot(x, y);
       if (p.travel > 5) tap = false;
-      if (pointers.size > 1) scroll += y * 3;
-      else if (!tap) {
-        dx += x * Number(speed.value);
-        dy += y * Number(speed.value);
-      }
-      if (!dragging) flush();
-    };
-    pad.onpointercancel = reset;
-    pad.onpointerup = (e) => {
-      if (dragging) {
-        if (dx || dy) input("drag", { x: Math.round(dx), y: Math.round(dy) });
-        $("#drag").click();
+      if (scrolling) {
+        wheel += y * 3;
+        if (!tap && Math.trunc(wheel)) {
+          const amount = Math.trunc(wheel);
+          wheel -= amount;
+          mouse("scroll", 0, amount);
+        }
         return;
       }
-      if (
-        pointers.delete(e.pointerId) &&
-        tap &&
-        performance.now() - started < 350
-      )
-        input("click");
-      tap = false;
+      dx += x * Number(speed.value);
+      dy += y * Number(speed.value);
+      if (tap || dragging) return;
+      const mx = Math.trunc(dx), my = Math.trunc(dy);
+      dx -= mx;
+      dy -= my;
+      if (mx || my) mouse("move", mx, my);
     };
-    all("[data-key]").forEach((b) => (b.onclick = () => input(b.dataset.key)));
+    pad.onpointercancel = cancel;
+    pad.onlostpointercapture = (e) => {
+      if (pointers.has(e.pointerId)) cancel();
+    };
+    pad.onpointerup = (e) => {
+      if (!pointers.delete(e.pointerId) || pointers.size) return;
+      if (dragging) {
+        const x = Math.round(dx), y = Math.round(dy);
+        if (!tap && (x || y)) mouse("drag", x, y);
+      } else if (tap && performance.now() - started < 350) {
+        mouse(scrolling ? "secondary" : "click");
+      }
+      resetGesture();
+    };
+    all("[data-key]").forEach((b) => {
+      const key = b.dataset.key;
+      b.onclick = () => ["click", "double", "secondary"].includes(key)
+        ? mouse(key) : input(key);
+    });
     $("#typeForm").onsubmit = async (e) => {
       e.preventDefault();
       const text = $("#typed");
@@ -178,12 +238,9 @@
       if (e.key === "Escape") expand(false);
     });
     $("#drag").onclick = () => {
-      reset();
-      dragging = !dragging;
-      $("#drag").setAttribute("aria-pressed", String(dragging));
-      $("#gesture").textContent = dragging
-        ? "Swipe and release to drop"
-        : "Slide to move · Tap to click";
+      const enable = !dragging && !disconnected;
+      resetGesture();
+      setDrag(enable);
     };
   }
   if (page === "allapps") setupApplications(read, store);
