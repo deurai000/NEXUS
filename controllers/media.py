@@ -11,6 +11,8 @@ def audio_endpoint():
 
     try:
         device = AudioUtilities.GetSpeakers()
+        if device is None:
+            raise OSError("No audio output")
         yield device.EndpointVolume
 
     finally:
@@ -27,7 +29,10 @@ def get_audio_status():
 
 
 def set_volume(value):
-    value = max(0, min(100, int(value)))
+    if isinstance(value, str) and value.isascii() and value.isdecimal() and len(value) <= 3:
+        value = int(value)
+    if type(value) is not int or not 0 <= value <= 100:
+        raise ValueError("Volume must be a whole number from 0 to 100.")
 
     with audio_endpoint() as audio:
         audio.SetMasterVolumeLevelScalar(value / 100, None)
@@ -86,6 +91,8 @@ def control_media(action, value=None):
 
     if action in MEDIA_KEYS:
         media_action(action)
-        return get_audio_status()
+        # Windows updates the player asynchronously. The page reads it again
+        # after the key press, independently of mixer availability.
+        return {}
 
     raise ValueError("Action not allowed")

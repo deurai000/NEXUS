@@ -48,6 +48,27 @@ class ReleaseTests(unittest.TestCase):
             self.assertNotIn('id="elapsed"', client.get("/").get_data(as_text=True))
             self.assertIn('href="/presentation"', client.get("/remote").get_data(as_text=True))
 
+    def test_media_access(self):
+        client = app.app.test_client()
+        with patch.object(app, "playback_status", return_value={"state": "playing"}) as playback, \
+                patch.object(app, "get_audio_status", return_value={"volume": 35, "muted": False}), \
+                patch.object(app, "control_media", return_value={}) as command:
+            self.assertEqual(client.get("/api/media").status_code, 401)
+            self.assertEqual(client.post("/api/media/control").status_code, 401)
+            playback.assert_not_called()
+            with patch.object(app, "authenticated", return_value=True):
+                self.assertIn("media.js", client.get("/media").get_data(as_text=True))
+                data = client.get("/api/media")
+                self.assertTrue(data.cache_control.no_store)
+                self.assertEqual(data.json["playback"]["state"], "playing")
+                self.assertEqual(client.post("/api/media/control").status_code, 403)
+                command.assert_not_called()
+                with client.session_transaction() as session:
+                    token = session["csrf_token"]
+                result = client.post("/api/media/control", data={"action":"play_pause","csrf_token":token})
+                self.assertEqual(result.status_code, 200)
+                command.assert_called_once_with("play_pause", None)
+
     def test_keyboard_layout(self):
         with patch.object(app, "authenticated", return_value=True):
             html = app.app.test_client().get("/remote").get_data(as_text=True)

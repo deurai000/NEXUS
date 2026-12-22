@@ -157,6 +157,41 @@ summary {
   cursor: pointer;
   color: var(--violet);
 }
+#media .album i {
+  flex: none;
+}
+#media .track {
+  min-width: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+#media .track > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#playbackState {
+  color: #c1b4ff;
+  font-weight: 600;
+}
+#playbackState[data-state="playing"] {
+  color: #59ecb8;
+}
+#media .transport {
+  gap: clamp(2px, 1vw, 10px);
+}
+#media .transport button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+}
+#media .transport [data-media="play_pause"] {
+  flex: 0 0 3.35em;
+}
+#media .transport button:disabled, #media .slider button:disabled {
+  opacity: 0.45;
+}
 #pages #stats {
   padding: 0;
 }

@@ -13,7 +13,7 @@ out.mkdir(exist_ok=True)
 caddy = root / 'data/caddy-duckdns.exe'
 assert caddy.is_file()
 assert sys.version_info[:2] == (3, 13)
-allowed = set(["blinker", "click", "colorama", "comtypes", "flask", "ifaddr", "itsdangerous", "jinja2", "markupsafe", "PIL", "psutil", "pycaw", "PySide6", "pythoncom.py", "pywin32.pth", "pywin32_system32", "qrcode", "screen_brightness_control", "screeninfo", "shiboken6", "waitress", "werkzeug", "win32", "win32com", "win32comext", "wmi.py", "zeroconf"])
+allowed = set(["blinker", "click", "colorama", "comtypes", "flask", "ifaddr", "itsdangerous", "jinja2", "markupsafe", "PIL", "psutil", "pycaw", "PySide6", "pythoncom.py", "pywin32.pth", "pywin32_system32", "qrcode", "screen_brightness_control", "screeninfo", "shiboken6", "waitress", "werkzeug", "win32", "win32com", "win32comext", "wmi.py", "zeroconf", "winrt", "typing_extensions.py"])
 
 
 def include(path):

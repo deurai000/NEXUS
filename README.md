@@ -40,6 +40,10 @@ Enable **Remote input**, focus your deck in PowerPoint on Windows and open **Pre
 
 Starting a show starts a fresh timer if it is stopped. Ending the show pauses it. You can also start, pause, resume or reset the timer separately. Pause before resetting. The timer stays in this browser tab and can keep running through a disconnect.
 
+## Control media
+
+Open **Media** to play or pause, skip tracks, stop playback, adjust volume, mute or switch audio outputs. The page shows the current title, artist and playback state when Windows shares them. Paired browsers can read these details. If a player does not report its status, NEXUS still sends Windows media keys. The active player decides which commands it supports.
+
 ## Connect your first device
 
 Use a trusted local network. Both devices need to reach each other. The standard setup uses DuckDNS and Caddy for HTTPS and requires internet access for DNS and certificate setup.

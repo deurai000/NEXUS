@@ -32,6 +32,7 @@ from controllers.auth import (
 )
 from controllers.display import change_display_mode, get_display_status
 from controllers.media import control_media, get_audio_status
+from controllers.playback import playback_status
 from controllers.network import get_network_info
 from controllers.pairing import PairingManager
 from controllers.system import get_system_stats
@@ -288,12 +289,11 @@ def media_status():
         return jsonify({"error": "Unauthorized"}), 401
 
     try:
-        return jsonify(get_audio_status())
-
+        mixer = get_audio_status()
     except Exception:
         app.logger.exception("Audio status failed")
-
-        return jsonify({"error": "Audio device unavailable"}), 503
+        mixer = {"volume": None, "muted": None}
+    return jsonify(**mixer, playback=playback_status())
 
 
 # Media control API
