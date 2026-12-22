@@ -38,6 +38,8 @@ def create_tools(authenticated, csrf_token):
 
     @tools.post("/clipboard")
     def clipboard():
+        # URL encoding can expand a non-ASCII character into nine bytes.
+        request.max_content_length = 24 * 1024
         return jsonify(text=sharing.exchange_text(request.form.get("action"), request.form.get("text", "")))
 
     @tools.route("/outputs", methods=["GET","POST"])
@@ -59,7 +61,12 @@ def create_tools(authenticated, csrf_token):
         if request.method == "GET":
             return jsonify(files=exchange.listing())
         request.max_content_length = exchange.LIMIT
-        name = unquote(request.headers.get("X-File-Name", ""))
+        if request.content_length and request.content_length > exchange.LIMIT:
+            return jsonify(error="Choose a file up to 50 MiB."), 413
+        try:
+            name = unquote(request.headers.get("X-File-Name", ""), errors="strict")
+        except UnicodeDecodeError:
+            return jsonify(error="Invalid filename encoding."), 400
         exchange.receive(name, request.stream, request.content_length)
         return jsonify(message="Saved to the PC Inbox"), 201
 

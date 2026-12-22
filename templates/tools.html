@@ -47,8 +47,10 @@
 <div id="files" class="page">
   <div class="stack">
     <section class="panel">{{heading('upload','Send to PC')}}<small data-access="files"></small>
-    <form id="upload"><label id="dropzone">{{icon('folder-sync')}}<b>Choose files or drop them here</b><small>Photos, audio, video, documents and ZIP · 50 MB each</small><input type="file" multiple required aria-label="Choose files"></label>
-    <button class="primary">Send to Inbox</button></form>
+    <form id="upload"><label id="dropzone">{{icon('folder-sync')}}<b>Choose files or drop them here</b><small>Photos, audio, video, documents and ZIP · 50 MiB each</small><input type="file" multiple aria-label="Choose files"></label>
+    <ul id="uploadList" aria-label="Files to send"></ul>
+    <button class="primary" disabled>Send to Inbox</button></form>
+    <button id="stopBatch" hidden>Stop after this file</button>
     <progress id="progress" max="100" value="0" hidden></progress><p id="transferStatus" role="status"></p>
     </section>
     <section class="panel"><div class="line">{{heading('download','From PC')}}<button id="reloadFiles">Refresh</button></div><div id="outbox"></div></section>
@@ -57,6 +59,7 @@
     <section class="panel">{{heading('clipboard','Shared clipboard')}}<small data-access="clipboard"></small>
       <textarea id="clip" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="Paste text here to send it to the PC" aria-label="Clipboard text"></textarea>
       <div class="row"><button id="readClip">Get PC text</button><button id="pushClip">Send to PC</button><button id="copyClip">Copy here</button></div>
+      <div class="line"><small id="clipCount">0 / 2048</small><button id="clearClip">Clear text</button></div>
       <small>Text only · Cleared when you leave this page</small>
     </section>
     <section class="panel"><div class="line">{{heading('history','Transfer history')}}<button id="clearLog">Clear</button></div><small>Last 30 transfers on this browser</small><div id="history"></div></section>

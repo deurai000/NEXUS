@@ -256,6 +256,27 @@ textarea {
 #transferStatus {
   color: #c1b4ff;
 }
+#uploadList {
+  max-height: 32dvh;
+  overflow: auto;
+  list-style: none;
+  padding: 0;
+}
+#uploadList:empty { margin: 0; }
+#uploadList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #343850;
+}
+#pages #uploadList button {
+  width: auto;
+  flex: none;
+  font-size: 0.9rem;
+}
+#transferStatus { overflow-wrap: anywhere; }
 #outbox button,
 #history div {
   display: flex;
