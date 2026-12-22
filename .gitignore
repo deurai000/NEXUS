@@ -10,6 +10,13 @@ config.py
 /Caddyfile
 *_backup.py
 *.key
+*.pem
+*.pfx
+*.p12
+.env.*
+!.env.example
+*.sqlite*
+*.db-*
 dist/
 
 # Local test and lint output

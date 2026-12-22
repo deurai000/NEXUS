@@ -55,6 +55,17 @@ if (!(Test-Path config.py)) { Copy-Item config.example.py config.py }
 
 Continue from step 2 above. Keep local configuration, generated keys, and the device database out of Git.
 
+### Check a source installation
+
+Keep `HOST` at `127.0.0.1` and `PORT` at `5000` so the desktop client and proxy can reach Flask. The example configuration generates a local session key. If you supply `NEXUS_SECRET_KEY`, use a randomly generated secret of at least 32 characters.
+
+Run these checks from the project root in PowerShell before starting the server.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+```
+
 ## How it works
 
 The mobile browser connects over HTTPS to Caddy. Caddy forwards requests to Waitress and Flask on the PC's loopback interface. The Windows desktop app manages pairing, server startup, and local approvals.

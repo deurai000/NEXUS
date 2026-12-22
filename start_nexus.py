@@ -10,6 +10,7 @@ import win32api
 import win32job
 
 from controllers import trusted
+from controllers.foundation import load_settings
 from controllers.discovery import NexusDiscovery
 from controllers.network import get_network_info
 
@@ -149,6 +150,7 @@ def start_nexus():
 
         print("Checking NEXUS requirements...", flush=True)
 
+        load_settings()
         secure = trusted.hostname()
         caddy = str(trusted.CADDY) if secure or trusted.CADDY.is_file() else shutil.which("caddy")
         if secure and not trusted.CADDY.is_file():

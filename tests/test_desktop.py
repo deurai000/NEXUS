@@ -13,6 +13,17 @@ from desktop import NexusDesktop
 
 
 class DesktopTests(unittest.TestCase):
+    def setUp(self):
+        settings = patch("start_nexus.load_settings")
+        self.load_settings = settings.start()
+        self.addCleanup(settings.stop)
+
+    def test_invalid_settings_stop_before_launch(self):
+        self.load_settings.side_effect = RuntimeError("Invalid settings")
+        with patch("start_nexus.subprocess.Popen") as child:
+            self.assertEqual(start_nexus.start_nexus(), 1)
+            child.assert_not_called()
+
     @classmethod
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication([])
