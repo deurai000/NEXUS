@@ -208,7 +208,7 @@ summary {
 }
 #pages .graphs button {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   text-align: left;
   min-width: 0;
   padding: 20px;
@@ -239,10 +239,24 @@ summary {
   cursor: zoom-out;
   transform: none;
   filter: none;
-  padding: 5vw;
+  padding: clamp(12px, 4vmin, 48px);
+  overflow-y: auto;
 }
 #pages #stats .expanded canvas {
-  height: 60dvh;
+  height: min(60dvh, max(60px, 100dvh - 190px));
+}
+.graphs small, .graphs .range {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.graphs .range {
+  display: none;
+  grid-column: 1 / -1;
+  color: var(--c);
+  font-variant-numeric: tabular-nums;
+}
+.graphs .expanded .range {
+  display: block;
 }
 .zoom .graphs button:not(.expanded) {
   visibility: hidden;

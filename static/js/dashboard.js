@@ -73,7 +73,7 @@ function chart(canvas, key) {
   const color = getComputedStyle($("#" + key))
     .getPropertyValue("--c")
     .trim();
-  const peak = key === "net" ? Math.max(0.01, ...points) * 1.12 : 100;
+  const peak = key === "net" ? Math.max(1, ...points) * 1.12 : 100;
   const step = (w - 16) / Math.max(1, points.length - 1);
   const ys = points.map(
     (v) => h - 9 - (h - 18) * Math.min(1, Math.max(0, v / peak)),
@@ -141,62 +141,12 @@ let previous,
   disconnected = false;
 async function system() {
   const data = await api("system");
+  if (previous && data.sample_time === previous.sample_time) return;
   const elapsed = previous ? data.sample_time - previous.sample_time : 0;
   if (elapsed > 5 || elapsed < 0)
-    for (const data of Object.values(series)) data.length = 0;
-  const net =
-    elapsed > 0 && elapsed <= 5
-      ? Math.max(
-          0,
-          (data.network_bytes - previous.network_bytes) / elapsed / 1e6,
-        )
-      : null;
+    for (const points of Object.values(series)) points.length = 0;
   previous = data;
-  $("#net small").textContent = "Combined traffic";
-  $("#battery small").textContent =
-    data.battery == null
-      ? "No battery detected"
-      : data.charging
-        ? "Plugged in"
-        : "On battery";
-  $("#details").textContent =
-    data.cpu_cores +
-    " cores · " +
-    data.cpu_threads +
-    " threads" +
-    (data.battery == null
-      ? ""
-      : " · Battery " +
-        Math.round(data.battery) +
-        "%" +
-        (data.charging ? " · Plugged in" : ""));
-  for (const key in series) {
-    const v = key === "net" ? net : data[key];
-    if (!Number.isFinite(v)) {
-      series[key].length = 0;
-      $("#val-" + key).textContent = "—";
-      continue;
-    }
-    const points = series[key];
-    points.push(v);
-    if (points.length > 60) points.shift();
-    const label =
-      key === "net"
-        ? v < 1
-          ? Math.round(v * 1000) + " KB"
-          : Number(v.toFixed(1)) + " MB"
-        : Math.round(v) + "%";
-    $("#val-" + key).textContent = label + (key === "net" ? "/s" : "");
-  }
-  $("#cpu small").textContent = data.cpu_threads + " threads";
-  $("#gpu small").textContent =
-    data.gpu == null ? "Awaiting counters" : "Busiest engine";
-  for (const id of ["ram", "storage"])
-    $("#" + id + " small").textContent =
-      Number(data[id + "_used"].toFixed(1)) +
-      " / " +
-      Math.round(data[id + "_total"]) +
-      " GB";
+  renderMonitor(data, series);
   redraw();
 }
 function paint(input, value) {
@@ -335,7 +285,7 @@ function setConnection(online) {
   if (!online) {
     previous = null;
     for (const points of Object.values(series)) points.length = 0;
-    for (const label of all(".graphs b, .graphs small, #details"))
+    for (const label of all(".graphs b, .graphs small, .graphs .range, #details"))
       label.textContent = "—";
     redraw();
   } else if (restored) {
