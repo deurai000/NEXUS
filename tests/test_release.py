@@ -96,6 +96,73 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("respond /api/local/* 404", config)
             self.assertIn("respond @outside 403", config)
 
+    def test_unpaired_endpoints(self):
+        client = app.app.test_client()
+        with patch.object(app, "get_system_stats") as stats:
+            for url in ("/api/system", "/api/connection", "/api/health"):
+                response = client.get(url)
+                self.assertEqual(response.status_code, 401)
+                self.assertNotIn("application", response.json)
+                self.assertTrue(response.cache_control.no_store)
+            stats.assert_not_called()
+
+    @patch.dict(app.app.config, PREFERRED_URL_SCHEME="https")
+    def test_pairing_via_pc_and_revocation(self):
+        pc = app.app.test_client()
+        phone = app.app.test_client()
+        headers = {"X-Nexus-Management-Token": "test-management"}
+        root = "/api/local/pairing/"
+        network = {"ip": "192.168.1.2", "url": "https://test.invalid"}
+        with patch.object(app, "MANAGEMENT_TOKEN", "test-management"), \
+                patch.object(app, "get_network_info", return_value=network), \
+                patch.object(app, "pairing_manager", app.PairingManager()):
+            self.assertEqual(pc.post(root + "generate").status_code, 403)
+            forwarded = {**headers, "X-Forwarded-Proto": "https"}
+            self.assertEqual(pc.post(root + "generate", headers=forwarded).status_code, 403)
+            token = pc.post(root + "generate", headers=headers).json["token"]
+            payload = dict(device_name="Phone", token=token)
+            request = phone.post("/api/pair/request", json=payload)
+            self.assertEqual(request.status_code, 201)
+            self.assertEqual(phone.post("/api/pair/request", json=payload).status_code, 400)
+            credentials = request.json
+            decision = dict(request_id=credentials["request_id"], approved=True)
+            self.assertEqual(phone.post(root + "decide", json=decision, headers=forwarded).status_code, 403)
+            self.assertEqual(phone.post("/api/pair/status", json=credentials).json["status"], "pending")
+            self.assertEqual(pc.post(root + "decide", json=decision, headers=headers).status_code, 200)
+            self.assertEqual(phone.post("/api/pair/status", json=credentials).json["status"], "approved")
+            self.assertEqual(phone.post("/api/pair/redeem", json=credentials).status_code, 200)
+            cookie = phone.get_cookie(app.DEVICE_COOKIE)
+            self.assertTrue(cookie.secure and cookie.http_only and cookie.same_site == "Strict")
+            self.assertEqual(phone.get("/api/health").json["status"], "online")
+            self.assertEqual(pc.get("/api/health").status_code, 401)
+            app.revoke_token(cookie.value)
+            self.assertEqual(phone.get("/api/health").status_code, 401)
+            self.assertEqual(phone.get("/api/system").status_code, 401)
+
+    def test_pairing_requires_https(self):
+        for action in ("request", "status", "redeem"):
+            response = app.app.test_client().post("/api/pair/" + action, json={}, base_url="http://localhost")
+            self.assertEqual(response.status_code, 403)
+
+    def test_pairing_validation_and_expiry(self):
+        manager = app.PairingManager()
+        token = manager.generate("https://test.invalid")["token"]
+        self.assertIsNone(manager.create_request("é", "Phone"))
+        for name in (" ", "Phone\nOther", "x" * 65, None):
+            self.assertIsNone(manager.create_request(token, name))
+        request = manager.create_request(token, "Test phone")
+        rid = request["request_id"]
+        self.assertEqual(manager.get_status(rid, "é"), "invalid")
+        self.assertTrue(manager.decide(rid, False))
+        self.assertEqual(manager.get_status(**request), "rejected")
+        self.assertIsNone(manager.consume_approved(**request))
+        token = manager.generate("https://test.invalid")["token"]
+        request = manager.create_request(token, "Tablet")
+        self.assertTrue(manager.decide(request["request_id"], True))
+        with patch("controllers.pairing.time.time", return_value=float("inf")):
+            self.assertEqual(manager.get_status(**request), "invalid")
+            self.assertIsNone(manager.consume_approved(**request))
+
     def test_startup(self):
         self.assertIn("pythonw.exe",startup.command())
         self.assertTrue(startup.command().endswith("--startup"))
@@ -106,6 +173,7 @@ class ReleaseTests(unittest.TestCase):
             startup.set_enabled(False)
             reg.DeleteValue.assert_called_once()
 
+    @patch.dict(app.app.config, PREFERRED_URL_SCHEME="https")
     def test_pair_and_control(self):
         c = app.app.test_client()
         self.assertEqual(c.post('/api/power').status_code,401)

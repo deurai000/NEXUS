@@ -91,7 +91,7 @@ def validate_csrf():
     expected = session.get("csrf_token", "")
     supplied = request.form.get("csrf_token", "")
 
-    if not expected or not secrets.compare_digest(expected, supplied):
+    if not expected or not supplied.isascii() or not secrets.compare_digest(expected, supplied):
         abort(403)
 
 
@@ -453,9 +453,15 @@ def pairing_page():
     return render_template("pair.html")
 
 
+def pairing_payload():
+    if not request.is_secure:
+        abort(403, description="Pairing requires HTTPS.")
+    return request.get_json(silent=True)
+
+
 @app.post("/api/pair/request")
 def request_pairing():
-    data = request.get_json(silent=True)
+    data = pairing_payload()
 
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid request."}), 400
@@ -470,7 +476,7 @@ def request_pairing():
 
 @app.post("/api/pair/status")
 def pairing_status():
-    data = request.get_json(silent=True)
+    data = pairing_payload()
 
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid request."}), 400
@@ -491,7 +497,7 @@ def pairing_status():
 
 @app.post("/api/pair/redeem")
 def redeem_pairing():
-    data = request.get_json(silent=True)
+    data = pairing_payload()
 
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid request."}), 400
@@ -547,7 +553,7 @@ def require_local_management():
     if not MANAGEMENT_TOKEN:
         abort(503)
 
-    if not secrets.compare_digest(token, MANAGEMENT_TOKEN):
+    if not token.isascii() or not secrets.compare_digest(token, MANAGEMENT_TOKEN):
         abort(403)
 
 
@@ -619,23 +625,7 @@ def decide_pairing_request():
 
 @app.post("/api/local/pairing/generate")
 def generate_pairing():
-
-    if request.remote_addr != "127.0.0.1":
-        abort(403)
-
-    if any(
-        request.headers.get(header)
-        for header in ("X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host")
-    ):
-        abort(403)
-
-    token = request.headers.get("X-Nexus-Management-Token", "")
-
-    if not MANAGEMENT_TOKEN:
-        abort(503)
-
-    if not secrets.compare_digest(token, MANAGEMENT_TOKEN):
-        abort(403)
+    require_local_management()
 
     network = get_network_info()
 
@@ -649,6 +639,8 @@ def generate_pairing():
 
 @app.get("/api/health")
 def health_check():
+    if not authenticated():
+        return jsonify(error="Pairing required"), 401
     return jsonify({"status": "online", "application": "NEXUS"})
 
 

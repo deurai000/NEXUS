@@ -67,6 +67,10 @@ self.addEventListener("fetch", event => {
                         async function retry() {
                             try {
                                 const r = await fetch('/api/health', {cache:'no-store'});
+                                if (r.status === 401) {
+                                    location.replace('/pair');
+                                    return;
+                                }
                                 if (r.ok && (await r.json()).application === 'NEXUS') {
                                     location.reload();
                                     return;

@@ -42,7 +42,7 @@ class PairingManager:
         with self.lock:
             self.cleanup()
 
-            if not isinstance(token, str):
+            if not isinstance(token, str) or not token.isascii():
                 return None
 
             if not isinstance(device_name, str):
@@ -50,7 +50,7 @@ class PairingManager:
 
             device_name = device_name.strip()
 
-            if not device_name or len(device_name) > 64:
+            if not device_name or len(device_name) > 64 or not device_name.isprintable():
                 return None
 
             if not self.token:
@@ -106,7 +106,7 @@ class PairingManager:
 
             data = self.requests.get(request_id)
 
-            if not data or not isinstance(request_secret, str):
+            if not data or not isinstance(request_secret, str) or not request_secret.isascii():
                 return "invalid"
 
             if not secrets.compare_digest(data["secret"], request_secret):
@@ -120,7 +120,7 @@ class PairingManager:
 
             data = self.requests.get(request_id)
 
-            if not data or not isinstance(request_secret, str):
+            if not data or not isinstance(request_secret, str) or not request_secret.isascii():
                 return None
 
             if not secrets.compare_digest(data["secret"], request_secret):
