@@ -115,6 +115,7 @@ PAGES = {
     "allapps": ("/applications", "grid-2x2", "Applications"),
     "stats": ("/monitor", "monitor-activity", "System Monitor"),
     "remote": ("/remote", "touchpad", "Remote"),
+    "presentation": ("/presentation", "presentation", "Presentation"),
     "audio": ("/media", "radio", "Media"),
     "files": ("/files", "folder-sync", "Files"),
     "screens": ("/displays", "monitor", "Displays"),

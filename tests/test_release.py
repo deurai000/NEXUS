@@ -37,6 +37,17 @@ class ReleaseTests(unittest.TestCase):
                 self.assertTrue(client.get("/api/connection").json["connected"])
                 stats.assert_not_called()
 
+    def test_presentation_page(self):
+        with patch.object(app, "authenticated", return_value=True):
+            client = app.app.test_client()
+            html = client.get("/presentation").get_data(as_text=True)
+            for action in ("present", "present_current", "next_slide", "previous_slide", "fullscreen", "end_show"):
+                self.assertIn(f'data-slide="{action}"', html)
+            self.assertIn('id="elapsed"', html)
+            self.assertLess(html.index("/static/js/presentation.js"), html.index("/static/js/tools.js"))
+            self.assertNotIn('id="elapsed"', client.get("/").get_data(as_text=True))
+            self.assertIn('href="/presentation"', client.get("/remote").get_data(as_text=True))
+
     def test_keyboard_layout(self):
         with patch.object(app, "authenticated", return_value=True):
             html = app.app.test_client().get("/remote").get_data(as_text=True)

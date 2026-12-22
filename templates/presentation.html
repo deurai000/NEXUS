@@ -1,0 +1,23 @@
+<div id="presentation">
+  <section class="show-clock" aria-label="Presentation timer">
+    <span id="timerState">Elapsed time</span>
+    <output id="elapsed" role="timer" aria-live="off">00:00</output>
+    <div class="timer-actions">
+      <button id="timerToggle">Start timer</button>
+      <button id="timerReset" disabled>{{icon('rotate-cw')}}Reset</button>
+    </div>
+  </section>
+  <section class="show-controls" aria-label="Slide controls">
+    <div class="slide-pair">
+      <button data-slide="previous_slide" disabled>{{icon('skip-back')}}Previous</button>
+      <button data-slide="next_slide" class="primary" disabled>{{icon('skip-forward')}}Next</button>
+    </div>
+    <div class="show-actions">
+      <button data-slide="present" disabled>Start show<small>F5</small></button>
+      <button data-slide="present_current" disabled>From current<small>Shift + F5</small></button>
+      <button data-slide="fullscreen" disabled>Browser fullscreen<small>F11</small></button>
+      <button data-slide="end_show" disabled>End show<small>Esc</small></button>
+    </div>
+    <small id="showStatus" role="status">Checking remote input permission…</small>
+  </section>
+</div>

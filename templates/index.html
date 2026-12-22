@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/static/css/tools.css">
 <link rel="stylesheet" href="/static/css/pages.css">
 {% if page in ['allapps','spaces'] %}<link rel="stylesheet" href="/static/css/applications.css">{% endif %}
+{% if page == 'presentation' %}<link rel="stylesheet" href="/static/css/presentation.css">{% endif %}
 </head>
 <body data-page="{{page}}">
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/dashboard.svg#{{name}}"/></svg>{% endmacro %}
@@ -47,6 +48,8 @@
 <div class="slider">{{tool('volume-2','Mute or unmute','data-media="mute"')}}<input type="range" id="volume" min="0" max="100" aria-label="Volume" disabled value="0"><output>—</output></div>
 </section>
 <label>Windows audio output<select id="outputDevice"></select></label><button id="loadAudio">Refresh devices</button></div>
+{% elif page == 'presentation' %}
+{% include "presentation.html" %}
 {% elif page in ['remote','spaces','files'] %}
 {% include "tools.html" %}
 {% elif page == 'allapps' %}
@@ -110,7 +113,8 @@
 <div id="toast" role="status" hidden></div>
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
 {% if page in ['allapps','spaces'] %}<script src="/static/js/applications.js"></script>{% endif %}
-{% if page in ['remote','files','spaces','allapps','audio','settings'] %}
+{% if page == 'presentation' %}<script src="/static/js/presentation.js"></script>{% endif %}
+{% if page in ['remote','presentation','files','spaces','allapps','audio','settings'] %}
 <script src="/static/js/tools.js"></script>
 {% endif %}
 {% if page in ['home','settings'] %}<script src="/static/js/weather.js"></script>{% endif %}

@@ -40,9 +40,7 @@
         </div>
       </details>
     </section>
-    <section class="panel">{{heading('presentation','Presentation')}}
-      <div class="actions">{% for key,label in [('previous_slide','← Previous'),('next_slide','Next →'),('present','Start · F5'),('end_show','End · Esc')] %}<button data-key="{{key}}">{{label}}</button>{% endfor %}</div>
-    </section>
+    <a href="/presentation">{{icon('presentation')}}Open Presentation{{icon('arrow-right')}}</a>
   </div>
 </div>
 {% elif page == 'files' %}

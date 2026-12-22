@@ -14,7 +14,8 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 
 | Task | How it works |
 | --- | --- |
-| Give a presentation | Move the pointer, scroll with two fingers, type into the focused window, or advance slides from **Remote**. |
+| Control input | Move the pointer, scroll with two fingers or type into the focused window from **Remote**. |
+| Give a presentation | Open **Presentation** for large slide buttons, slideshow shortcuts and an elapsed timer. |
 | Launch a workspace | Search installed apps, pin up to eight favorites, or launch a group of up to six apps. |
 | Monitor performance | Expand a live chart to inspect CPU, GPU, memory, storage, network traffic, or battery readings. |
 | Manage a desk setup | Switch audio output, control playback, adjust supported displays, and snap the active window. |
@@ -32,6 +33,12 @@ For a drag, position the pointer first. Tap **Drag**, swipe once and lift your f
 In **Remote**, focus an editable field on your PC, type on the phone and tap **Send**. Use **Enter** for a new line. Open **Function keys** for F1–F12 or **Shortcuts** for common editing commands and app switching.
 
 Tap **Ctrl**, **Shift** or **Alt**, then an enabled key. For example, **Ctrl + Shift + Right** selects the next word in many editors. Modifiers apply to one key only. Tap a selected modifier to cancel it. Switching away or disconnecting clears the selection. Sending text always types it literally.
+
+## Give a presentation
+
+Enable **Remote input**, focus your deck in PowerPoint on Windows and open **Presentation** from the menu. **Start show** sends F5 and **From current** sends Shift + F5. **Previous** and **Next** send Page Up and Page Down. **End show** sends Esc. For slides already open in a browser, **Browser fullscreen** sends F11. These keys go to the focused PC window. NEXUS cannot confirm which slide is visible.
+
+Starting a show starts a fresh timer if it is stopped. Ending the show pauses it. You can also start, pause, resume or reset the timer separately. Pause before resetting. The timer stays in this browser tab and can keep running through a disconnect.
 
 ## Connect your first device
 
