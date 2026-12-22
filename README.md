@@ -66,6 +66,12 @@ Run these checks from the project root in PowerShell before starting the server.
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
+### Verify pairing on Wi-Fi
+
+Open the HTTPS address on an unpaired phone. NEXUS should show pairing instructions. Scan a fresh QR code, enter a device name and approve it on Windows. If Wi-Fi drops while approval is pending, the phone retries status checks for up to three minutes. After rejection or expiry, scan a new code.
+
+Open `/api/health` on the same HTTPS origin in the paired browser. It should report `online`. An unpaired or revoked browser should receive HTTP 401 from `/api/health`, `/api/connection` and `/api/system`.
+
 ## How it works
 
 The mobile browser connects over HTTPS to Caddy. Caddy forwards requests to Waitress and Flask on the PC's loopback interface. The Windows desktop app manages pairing, server startup, and local approvals.

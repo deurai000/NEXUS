@@ -89,7 +89,7 @@
 
         <input
             type="text"
-            id="device-name"
+            id="device-name" aria-label="Device name"
             placeholder="Enter device name"
             maxlength="64"
         >
@@ -98,7 +98,7 @@
             Request Connection
         </button>
 
-        <p id="status">Checking pairing information...</p>
+        <p id="status" role="status" aria-live="polite">Checking pairing information...</p>
 
     </div>
 
@@ -115,33 +115,41 @@
     const button = document.getElementById("pair-button");
     const deviceInput = document.getElementById("device-name");
 
-    async function postJSON(url, data) {
-        const response = await fetch(url, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(data),
-            cache: "no-store"
-        });
+    class ConnectionError extends Error {}
 
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                result.error || "Connection failed."
-            );
+    async function postJSON(url, data, timeout = 10000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeout);
+        try {
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(data),
+                signal: controller.signal,
+                cache: "no-store"
+            });
+            if (response.status >= 500) throw new ConnectionError("PC unavailable.");
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Connection failed.");
+            return result;
+        } catch (error) {
+            if (error instanceof TypeError || error.name === "AbortError" || error instanceof SyntaxError) {
+                throw new ConnectionError("Cannot reach your PC. Check that both devices are on the same Wi-Fi.");
+            }
+            throw error;
+        } finally {
+            clearTimeout(timer);
         }
-
-        return result;
     }
 
     function sleep(ms) {
         return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    if (!pairingToken) {
-        status.textContent = "Invalid pairing link.";
+    if (location.protocol !== "https:") {
+        status.textContent = "Pairing requires HTTPS. Scan the QR code shown on your PC.";
+    } else if (!pairingToken) {
+        status.textContent = "On your PC, select Pair New Device and scan the QR code with this device.";
         button.disabled = true;
     } else {
         status.textContent = "Ready to connect.";
@@ -183,10 +191,21 @@
             while (Date.now() < deadline) {
                 await sleep(2000);
 
-                const check = await postJSON(
-                    "/api/pair/status",
-                    credentials
-                );
+                const remaining = deadline - Date.now();
+                if (remaining <= 0) break;
+                let check;
+                try {
+                    // Only status checks are safe to repeat after a lost response.
+                    check = await postJSON("/api/pair/status", credentials, Math.min(8000, remaining));
+                } catch (error) {
+                    if (!(error instanceof ConnectionError)) throw error;
+                    status.textContent = "Connection interrupted. Retrying while your request is active...";
+                    continue;
+                }
+                if (check.status === "pending") {
+                    status.textContent = "Waiting for approval on your computer...";
+                    continue;
+                }
 
                 if (check.status === "approved") {
                     status.textContent = "Connecting...";
@@ -204,7 +223,7 @@
 
                 if (check.status === "rejected") {
                     status.textContent =
-                        "Connection rejected by your computer.";
+                        "Your PC declined the request. Scan a new QR code to try again.";
                     return;
                 }
 
