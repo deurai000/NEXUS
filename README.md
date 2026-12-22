@@ -22,6 +22,12 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 | Move files and text | Upload to **Inbox**, download from **Outbox**, or share clipboard text after enabling the relevant permission on Windows. |
 | Finish a session | Lock, sleep, restart, or shut down the PC from **PC Controls**. |
 
+## Power and displays
+
+In NEXUS Control on Windows, stop the server and enable **PC power controls** or **Display projection** before restarting the server. Both are off by default. The switches apply to all paired devices until you quit NEXUS.
+
+Use **PC Controls** to lock, sleep, restart or shut down. Save your work first. In **Displays**, check the active screens and adjust brightness on supported monitors. Confirm projection changes on the phone. Connect another monitor before choosing **Second only**. Use **Windows** to snap, move or minimize the focused window, and **Media** to change audio output.
+
 ## Manage applications
 
 Open **Applications** to search installed Windows apps and web shortcuts. **Refresh** rescans Windows. Use **Edit favorites** to pin up to eight items in this browser.

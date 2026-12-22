@@ -34,7 +34,7 @@ def create_tools(authenticated, csrf_token):
     @tools.get("/permissions")
     def permissions():
         return jsonify({key: os.environ.get("NEXUS_" + key.upper()) == "1"
-                        for key in ("input", "files", "clipboard")})
+                        for key in ("input", "files", "clipboard", "power", "projection")})
 
     @tools.post("/clipboard")
     def clipboard():

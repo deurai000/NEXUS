@@ -99,13 +99,15 @@ class NexusDesktop(QWidget):
         self.autostart.setChecked(startup.enabled())
         self.autostart.clicked.connect(self.toggle_startup)
         layout.addWidget(self.autostart)
+        self.allow_power = QCheckBox("PC power controls · Allow lock, sleep, restart and shutdown")
+        self.allow_projection = QCheckBox("Display projection · Allow changes to active screens")
         self.allow_input = QCheckBox("Allow paired devices to control mouse and keyboard")
         self.allow_clipboard = QCheckBox("Allow paired devices to read and replace clipboard text")
         self.allow_routines = QCheckBox("Allow paired devices to schedule workspace launches on this PC")
         self.allow_files = QCheckBox("Allow paired devices to send files and read Outbox")
         self.transfer_button = QPushButton("Open Inbox and Outbox folder")
         self.transfer_button.clicked.connect(self.open_transfer)
-        for control in (self.allow_input, self.allow_files, self.allow_clipboard, self.allow_routines, self.transfer_button):
+        for control in (self.allow_power, self.allow_projection, self.allow_input, self.allow_files, self.allow_clipboard, self.allow_routines, self.transfer_button):
             layout.addWidget(control)
         self.dns_button = QPushButton("Configure DuckDNS HTTPS")
         self.dns_button.clicked.connect(self.setup_https)
@@ -270,6 +272,8 @@ class NexusDesktop(QWidget):
             self.server_stopped()
             self.status.setText("Check DuckDNS settings")
             return
+        self.allow_power.setEnabled(False)
+        self.allow_projection.setEnabled(False)
         self.allow_input.setEnabled(False)
         self.allow_clipboard.setEnabled(False)
         self.allow_routines.setEnabled(False)
@@ -290,6 +294,8 @@ class NexusDesktop(QWidget):
 
         environment.insert("NEXUS_MANAGEMENT_TOKEN", self.management_token)
 
+        environment.insert("NEXUS_POWER", "1" if self.allow_power.isChecked() else "0")
+        environment.insert("NEXUS_PROJECTION", "1" if self.allow_projection.isChecked() else "0")
         environment.insert("NEXUS_INPUT", "1" if self.allow_input.isChecked() else "0")
         environment.insert("NEXUS_FILES", "1" if self.allow_files.isChecked() else "0")
         environment.insert("NEXUS_CLIPBOARD", "1" if self.allow_clipboard.isChecked() else "0")
@@ -601,6 +607,8 @@ class NexusDesktop(QWidget):
             self.retry_delay = min(15000, self.retry_delay * 2)
             return
         self.stopping = False
+        self.allow_power.setEnabled(True)
+        self.allow_projection.setEnabled(True)
         self.allow_input.setEnabled(True)
         self.allow_clipboard.setEnabled(True)
         self.allow_routines.setEnabled(True)

@@ -69,6 +69,33 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(result.status_code, 200)
                 command.assert_called_once_with("play_pause", None)
 
+    @patch.dict(os.environ, NEXUS_POWER="0", NEXUS_PROJECTION="0")
+    def test_pc_control_permissions(self):
+        client = app.app.test_client()
+        with patch("controllers.power.request_power") as power, \
+                patch.object(app, "change_display_mode", return_value={"success": True}) as display:
+            self.assertEqual(client.post("/api/displays/control").status_code, 401)
+            with patch.object(app, "current_device", return_value={"id": 1}):
+                self.assertIn("pc-controls.js", client.get("/displays").get_data(as_text=True))
+                with client.session_transaction() as session:
+                    token = session["csrf_token"]
+                power_data = dict(action="restart", confirm="restart", csrf_token=token)
+                display_data = dict(mode="external", confirm="external", csrf_token=token)
+                self.assertEqual(client.post("/api/power", data=power_data).status_code, 403)
+                self.assertEqual(client.post("/api/displays/control", data=display_data).status_code, 403)
+                os.environ["NEXUS_PROJECTION"] = "1"
+                flags = client.get("/api/tools/permissions").json
+                self.assertTrue(flags["projection"])
+                self.assertFalse(flags["power"])
+                self.assertEqual(client.post("/api/power", data=power_data).status_code, 403)
+                for field, value, code in [("csrf_token", "", 403), ("confirm", "", 400), ("confirm", "extend", 400)]:
+                    response = client.post("/api/displays/control", data={**display_data, field:value})
+                    self.assertEqual(response.status_code, code)
+                display.assert_not_called()
+                self.assertEqual(client.post("/api/displays/control", data=display_data).status_code, 200)
+                display.assert_called_once_with("external")
+                power.assert_not_called()
+
     def test_keyboard_layout(self):
         with patch.object(app, "authenticated", return_value=True):
             html = app.app.test_client().get("/remote").get_data(as_text=True)
@@ -239,6 +266,7 @@ class ReleaseTests(unittest.TestCase):
             reg.DeleteValue.assert_called_once()
 
     @patch.dict(app.app.config, PREFERRED_URL_SCHEME="https")
+    @patch.dict(os.environ, NEXUS_POWER="1")
     def test_pair_and_control(self):
         c = app.app.test_client()
         self.assertEqual(c.post('/api/power').status_code,401)

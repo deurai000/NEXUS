@@ -38,6 +38,8 @@
         input: "Remote input",
         files: "File sharing",
         clipboard: "Clipboard",
+        power: "PC power controls",
+        projection: "Display projection",
       };
       if ($("#permissions"))
         $("#permissions").textContent = Object.keys(labels)
