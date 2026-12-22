@@ -91,7 +91,7 @@
 <div id="stats"><p id="details">Reading system information…</p>
 <div class="graphs">
 {% for id,label in [('cpu','CPU'),('gpu','GPU'),('ram','RAM'),('storage','Storage'),('net','Network'),('battery','Battery')] %}
-<button id="{{id}}" aria-pressed="false" title="Expand or restore graph">{{label}}<b id="val-{{id}}">—</b><canvas></canvas><small></small></button>
+<button id="{{id}}" aria-pressed="false" title="Expand or restore graph">{{label}}<b id="val-{{id}}">—</b><canvas></canvas><small></small><span class="range"></span></button>
 {% endfor %}
 </div></div>
 {% elif page == 'screens' %}
@@ -120,6 +120,7 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 {% if page == 'audio' %}<script src="/static/js/media.js"></script>{% endif %}
+{% if page == 'stats' %}<script src="/static/js/monitor.js"></script>{% endif %}
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
 {% if page in ['allapps','spaces'] %}<script src="/static/js/applications.js"></script>{% endif %}
 {% if page == 'presentation' %}<script src="/static/js/presentation.js"></script>{% endif %}

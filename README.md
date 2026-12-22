@@ -40,6 +40,12 @@ Enable **Remote input**, focus your deck in PowerPoint on Windows and open **Pre
 
 Starting a show starts a fresh timer if it is stopped. Ending the show pauses it. You can also start, pause, resume or reset the timer separately. Pause before resetting. The timer stays in this browser tab and can keep running through a disconnect.
 
+## Read the System Monitor
+
+Tap a graph to see the minimum, average and maximum of up to 60 recent samples. Network speed combines download and upload across adapters. The arrows show each direction separately. Memory and system drive capacity use GiB. Battery time appears when Windows supplies an estimate.
+
+CPU and GPU temperatures appear when a running Libre Hardware Monitor or Open Hardware Monitor exposes supported sensors through WMI. NEXUS shows the hottest matching reading for each category. Drive temperature, when available, is the highest reported by Windows across physical drives. A dash means no reading is available.
+
 ## Control media
 
 Open **Media** to play or pause, skip tracks, stop playback, adjust volume, mute or switch audio outputs. The page shows the current title, artist and playback state when Windows shares them. Paired browsers can read these details. If a player does not report its status, NEXUS still sends Windows media keys. The active player decides which commands it supports.
