@@ -11,7 +11,7 @@ from controllers import auth, gpu, startup, trusted
 # Use a temporary database even while importing the Flask application.
 tmp = tempfile.TemporaryDirectory()
 auth.DB_PATH = Path(tmp.name) / 'nexus.db'
-sys.modules['config'] = SimpleNamespace(SECRET_KEY=os.urandom(32))
+sys.modules['config'] = SimpleNamespace(HOST="127.0.0.1", PORT=5000, SECRET_KEY=os.urandom(32))
 import app
 
 

@@ -18,7 +18,7 @@ from flask import (
 from waitress import serve
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-import config
+from controllers.foundation import configure_errors, load_settings
 from controllers import applications, routines, screen, uninstall, remote
 from controllers.applications import launch_application
 from controllers.auth import (
@@ -42,9 +42,11 @@ from controllers.windows import (
     set_monitor_brightness,
 )
 
+config = load_settings()
 initialize_database()
 
 app = Flask(__name__)
+configure_errors(app)
 pairing_manager = PairingManager()
 MANAGEMENT_TOKEN = os.environ.pop("NEXUS_MANAGEMENT_TOKEN", "")
 app.secret_key = config.SECRET_KEY
@@ -666,7 +668,7 @@ if __name__ == "__main__":
     routines.start()
     serve(
         app,
-        host="127.0.0.1",
+        host=config.HOST,
         port=config.PORT,
         threads=4,
         clear_untrusted_proxy_headers=False,
