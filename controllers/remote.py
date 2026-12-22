@@ -38,11 +38,15 @@ def type_text(text):
         raise OSError("Focus a normal text field on the PC.")
 
 
-def delta(value):
-    amount = int(value)
-    if not -512 <= amount <= 512:
+def delta(value, limit=512):
+    if isinstance(value, str):
+        digits = value.removeprefix("-")
+        if not 1 <= len(digits) <= 4 or not digits.isascii() or not digits.isdecimal():
+            raise ValueError("Expected a whole number for motion.")
+        value = int(value)
+    if type(value) is not int or not -limit <= value <= limit:
         raise ValueError("Motion outside range")
-    return amount
+    return value
 
 
 SHORTCUTS = {
@@ -66,9 +70,9 @@ def shortcut(keys):
 
 def drag(form):
     # A complete gesture in one request prevents a dropped connection holding the mouse down.
-    dx, dy = int(form.get("x", "")), int(form.get("y", ""))
-    if max(abs(dx), abs(dy)) > 4096:
-        raise ValueError("Drag outside range")
+    dx, dy = delta(form.get("x"), 4096), delta(form.get("y"), 4096)
+    if not (dx or dy):
+        raise ValueError("Drag requires movement.")
     x, y = win32api.GetCursorPos()
     win32api.mouse_event(vk.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
     try:
@@ -83,8 +87,9 @@ def perform(form):
     action = form.get("action")
     with lock:
         if action == "move":
+            dx, dy = delta(form.get("x")), delta(form.get("y"))
             x, y = win32api.GetCursorPos()
-            win32api.SetCursorPos((x + delta(form.get("x", "")), y + delta(form.get("y", ""))))
+            win32api.SetCursorPos((x + dx, y + dy))
         elif action == "drag":
             drag(form)
         elif action == "double":

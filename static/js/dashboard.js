@@ -367,6 +367,8 @@ let timer,
   failures = 0;
 const interval = page === "stats" ? 1000 : page === "audio" ? 2000 : 12000;
 function setConnection(online) {
+  if (!online && !disconnected)
+    window.dispatchEvent(new Event("nexus-disconnected"));
   const restored = online && disconnected;
   disconnected = !online;
   $("#offline").hidden = online;

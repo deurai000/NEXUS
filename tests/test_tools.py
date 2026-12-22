@@ -70,6 +70,37 @@ class ToolsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 remote.type_text("no\n")
 
+    def test_mouse_buttons_and_wheel(self):
+        with patch.object(remote, "win32api") as api:
+            for action in ("click", "double", "secondary"):
+                self.assertEqual(self.post("input", dict(action=action)).status_code, 204)
+            for y in (-120, 120):
+                self.assertEqual(self.post("input", dict(action="scroll", y=y)).status_code, 204)
+            vk = remote.vk
+            self.assertEqual([c.args[0] for c in api.mouse_event.call_args_list],
+                             [vk.MOUSEEVENTF_LEFTDOWN, vk.MOUSEEVENTF_LEFTUP] * 3 +
+                             [vk.MOUSEEVENTF_RIGHTDOWN, vk.MOUSEEVENTF_RIGHTUP] +
+                             [vk.MOUSEEVENTF_WHEEL] * 2)
+            self.assertEqual([c.args[3] for c in api.mouse_event.call_args_list[-2:]], [-120, 120])
+
+    def test_mouse_rejects_invalid_motion_before_windows(self):
+        with patch.object(remote, "win32api") as api:
+            for action, value in [("move", "1_2"), ("move", "1.2"), ("scroll", 513),
+                                  ("drag", 4097), ("drag", 0), ("drag", "bad")]:
+                with self.subTest(action=action, value=value):
+                    response = self.post("input", dict(action=action, x=0, y=value))
+                    self.assertEqual(response.status_code, 400)
+            self.assertFalse(api.mock_calls)
+
+    def test_drag_finishes_and_releases_button(self):
+        with patch.object(remote, "win32api") as api, patch.object(remote.time, "sleep"):
+            api.GetCursorPos.return_value = (50, 70)
+            response = self.post("input", dict(action="drag", x=-80, y=40))
+            self.assertEqual(response.status_code, 204)
+            api.SetCursorPos.assert_called_with((-30, 110))
+            self.assertEqual([c.args[0] for c in api.mouse_event.call_args_list],
+                             [remote.vk.MOUSEEVENTF_LEFTDOWN, remote.vk.MOUSEEVENTF_LEFTUP])
+
     def test_workspace(self):
         with patch.object(tools_api,"launch_application",return_value={"success":True}) as run:
             self.assertEqual(self.post("workspace",dict(app=["chrome","unknown"])).status_code,400)

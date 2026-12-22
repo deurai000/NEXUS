@@ -21,6 +21,12 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 | Move files and text | Upload to **Inbox**, download from **Outbox**, or share clipboard text after enabling the relevant permission on Windows. |
 | Finish a session | Lock, sleep, restart, or shut down the PC from **PC Controls**. |
 
+## Use the touchpad
+
+Enable **Remote input** on Windows before starting the server. Open **Remote** and slide one finger to move the pointer. Tap to click, tap with two fingers to right-click, or slide two fingers to scroll. Use **Double** for a double-click. Adjust **Speed** to change sensitivity on this device.
+
+For a drag, position the pointer first. Tap **Drag**, swipe once and lift your finger. Windows performs the whole drag on release. Tap **Drag** again before swiping to cancel. Switching away from the page or losing the connection clears unfinished gestures.
+
 ## Connect your first device
 
 Use a trusted local network. Both devices need to reach each other. The standard setup uses DuckDNS and Caddy for HTTPS and requires internet access for DNS and certificate setup.
