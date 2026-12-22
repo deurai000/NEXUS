@@ -27,6 +27,12 @@ Enable **Remote input** on Windows before starting the server. Open **Remote** a
 
 For a drag, position the pointer first. Tap **Drag**, swipe once and lift your finger. Windows performs the whole drag on release. Tap **Drag** again before swiping to cancel. Switching away from the page or losing the connection clears unfinished gestures.
 
+## Use the keyboard
+
+In **Remote**, focus an editable field on your PC, type on the phone and tap **Send**. Use **Enter** for a new line. Open **Function keys** for F1–F12 or **Shortcuts** for common editing commands and app switching.
+
+Tap **Ctrl**, **Shift** or **Alt**, then an enabled key. For example, **Ctrl + Shift + Right** selects the next word in many editors. Modifiers apply to one key only. Tap a selected modifier to cancel it. Switching away or disconnecting clears the selection. Sending text always types it literally.
+
 ## Connect your first device
 
 Use a trusted local network. Both devices need to reach each other. The standard setup uses DuckDNS and Caddy for HTTPS and requires internet access for DNS and certificate setup.

@@ -128,7 +128,8 @@ PAGES = {
 def home(page="home"):
     if not authenticated():
         return redirect(url_for("pairing_page"))
-    return render_template("index.html", pages=PAGES, page=page, host=socket.gethostname())
+    return render_template("index.html", pages=PAGES, page=page, host=socket.gethostname(),
+                           combinations=remote.COMBINATIONS)
 
 
 for key, (path, _, _) in PAGES.items():

@@ -101,6 +101,50 @@ class ToolsTests(unittest.TestCase):
             self.assertEqual([c.args[0] for c in api.mouse_event.call_args_list],
                              [remote.vk.MOUSEEVENTF_LEFTDOWN, remote.vk.MOUSEEVENTF_LEFTUP])
 
+    def test_special_keys_and_function_keys(self):
+        vk = remote.vk
+        with patch.object(remote, "win32api") as api:
+            for n in range(1, 13):
+                self.assertEqual(self.post("input", {"action": f"f{n}"}).status_code, 204)
+                self.assertEqual(api.keybd_event.call_args.args, (vk.VK_F1 + n - 1, 0, vk.KEYEVENTF_KEYUP, 0))
+            api.reset_mock()
+            self.assertEqual(self.post("input", {"action": "ctrl+shift+right"}).status_code, 204)
+            ext, up = vk.KEYEVENTF_EXTENDEDKEY, vk.KEYEVENTF_KEYUP
+            self.assertEqual([(c.args[0], c.args[2]) for c in api.keybd_event.call_args_list],
+                             [(vk.VK_CONTROL, 0), (vk.VK_SHIFT, 0), (vk.VK_RIGHT, ext),
+                              (vk.VK_RIGHT, ext | up), (vk.VK_SHIFT, up), (vk.VK_CONTROL, up)])
+
+    def test_keyboard_rejects_unknown_and_denied_actions(self):
+        with patch.object(remote, "win32api") as api:
+            for key in ["f13", "ctrl", "alt+f4", "unknown", "ctrl+shift+"]:
+                self.assertEqual(self.post("input", {"action": key}).status_code, 400)
+            self.assertEqual(self.client.post("/api/tools/input", data={"action": "f1"}).status_code, 403)
+            with patch.dict(os.environ, NEXUS_INPUT="0"):
+                self.assertEqual(self.post("input", {"action": "copy"}).status_code, 403)
+            self.auth = False
+            self.assertEqual(self.post("input", {"action": "save"}).status_code, 401)
+            api.keybd_event.assert_not_called()
+
+    def test_modifiers_release_even_on_partial_failure(self):
+        for fail_at in (3, 4):
+            with self.subTest(fail_at=fail_at), patch.object(remote, "win32api") as api:
+                def fail_once(*args):
+                    if api.keybd_event.call_count == fail_at:
+                        raise OSError("Interrupted")
+                api.keybd_event.side_effect = fail_once
+                self.assertEqual(self.post("input", {"action": "ctrl+shift+right"}).status_code, 409)
+                last = api.keybd_event.call_args_list[-2:]
+                self.assertEqual([c.args[0] for c in last], [remote.vk.VK_SHIFT, remote.vk.VK_CONTROL])
+                self.assertTrue(all(c.args[2] & remote.vk.KEYEVENTF_KEYUP for c in last))
+
+    def test_keyboard_text_validation(self):
+        with patch.object(remote.ct.windll.user32, "SendInput", return_value=2) as send:
+            for value in ("", "x" * 513, "a\tb"):
+                self.assertEqual(self.post("input", {"action": "text", "text": value}).status_code, 400)
+            send.assert_not_called()
+            self.assertEqual(self.post("input", {"action": "text", "text": "x"}).status_code, 204)
+            self.assertEqual(self.post("input", {"action": "text", "text": "xy"}).status_code, 409)
+
     def test_workspace(self):
         with patch.object(tools_api,"launch_application",return_value={"success":True}) as run:
             self.assertEqual(self.post("workspace",dict(app=["chrome","unknown"])).status_code,400)

@@ -76,10 +76,37 @@
       dx = dy = wheel = 0;
       if (dragging) setDrag(false);
     }
+    const keyboard = $("#keyboard"), keyStatus = $("#keyStatus");
+    const combinations = JSON.parse(keyboard.dataset.combinations);
+    const modifiers = all("[data-modifier]"), special = all("[data-special]");
+    const selected = new Set();
+    const prefix = () => modifiers.map(b => b.dataset.modifier)
+      .filter(name => selected.has(name)).join("+");
+
+    function showModifiers() {
+      const chord = prefix();
+      for (const b of modifiers) {
+        const name = b.dataset.modifier;
+        b.setAttribute("aria-pressed", String(selected.has(name)));
+        b.disabled = !selected.has(name) && !!chord &&
+          (name === "alt" || selected.has("alt"));
+      }
+      for (const b of special)
+        b.disabled = !!chord && !combinations[chord].includes(b.dataset.special);
+      keyStatus.textContent = chord
+        ? chord.toUpperCase().replace("+", " + ") + " · Choose a key or tap again to cancel"
+        : "";
+    }
+    function clearModifiers() {
+      selected.clear();
+      showModifiers();
+    }
     function cancel() {
       generation++;
       resetGesture();
       pending.length = 0;
+      $("#sendText").disabled = false;
+      if (selected.size) clearModifiers();
     }
     dialog.addEventListener("close", () => {
       cancel();
@@ -90,16 +117,16 @@
     window.addEventListener("pagehide", cancel);
     window.addEventListener("nexus-disconnected", cancel);
 
-    async function input(action, fields = {}) {
+    async function input(action, fields, feedback) {
       if (disconnected || document.hidden) return false;
       const current = generation;
       try {
         await send("input", new URLSearchParams({ action, ...fields }));
         if (current !== generation) return false;
-        status.textContent = action === "text" ? "Text sent" : "";
+        feedback.textContent = action === "text" ? "Text sent" : "";
         return true;
       } catch (e) {
-        if (current === generation) status.textContent = e.message;
+        if (current === generation) feedback.textContent = e.message;
         return false;
       }
     }
@@ -120,14 +147,21 @@
             item.y -= y;
           }
           if (action === "drag" || (!item.x && !item.y)) pending.shift();
-          const fields = action === "scroll" ? { y } : x || y ? { x, y } : {};
-          if (!(await input(action, fields)) && current === generation) cancel();
+          const fields = item.fields ?? (action === "scroll" ? { y } : x || y ? { x, y } : {});
+          const ok = await input(action, fields, item.feedback);
+          if (current !== generation) continue;
+          if (!ok) {
+            cancel();
+          } else if (action === "text") {
+            $("#sendText").disabled = false;
+            if ($("#typed").value === fields.text) $("#typed").value = "";
+          }
         }
       } finally {
         busy = false;
       }
     }
-    function mouse(action, x = 0, y = 0) {
+    function enqueue(action, x = 0, y = 0, fields, feedback = status) {
       if (disconnected || document.hidden) return;
       const last = pending.at(-1);
       if (last?.action === action && (action === "move" || action === "scroll")) {
@@ -138,12 +172,12 @@
           return;
         }
       } else {
-        pending.push({ action, x, y });
+        pending.push({ action, x, y, fields, feedback });
       }
       const tail = pending.at(-1);
       if (pending.length > 12 || Math.max(Math.abs(tail.x), Math.abs(tail.y)) > 4096) {
         cancel();
-        status.textContent = "Gesture too large or connection slow. Try a shorter swipe.";
+        feedback.textContent = "Input cancelled. Try a shorter gesture or wait for the connection.";
         return;
       }
       flush();
@@ -179,7 +213,7 @@
         if (!tap && Math.trunc(wheel)) {
           const amount = Math.trunc(wheel);
           wheel -= amount;
-          mouse("scroll", 0, amount);
+          enqueue("scroll", 0, amount);
         }
         return;
       }
@@ -189,7 +223,7 @@
       const mx = Math.trunc(dx), my = Math.trunc(dy);
       dx -= mx;
       dy -= my;
-      if (mx || my) mouse("move", mx, my);
+      if (mx || my) enqueue("move", mx, my);
     };
     pad.onpointercancel = cancel;
     pad.onlostpointercapture = (e) => {
@@ -199,23 +233,38 @@
       if (!pointers.delete(e.pointerId) || pointers.size) return;
       if (dragging) {
         const x = Math.round(dx), y = Math.round(dy);
-        if (!tap && (x || y)) mouse("drag", x, y);
+        if (!tap && (x || y)) enqueue("drag", x, y);
       } else if (tap && performance.now() - started < 350) {
-        mouse(scrolling ? "secondary" : "click");
+        enqueue(scrolling ? "secondary" : "click");
       }
       resetGesture();
     };
+    function keypress(action, fields = {}) {
+      clearModifiers();
+      enqueue(action, 0, 0, fields, keyStatus);
+    }
+    for (const b of modifiers) {
+      b.onclick = () => {
+        if (disconnected || document.hidden) return;
+        const name = b.dataset.modifier;
+        if (selected.has(name)) selected.delete(name);
+        else selected.add(name);
+        showModifiers();
+      };
+    }
+    for (const b of special) {
+      b.onclick = () => keypress([prefix(), b.dataset.special].filter(Boolean).join("+"));
+    }
     all("[data-key]").forEach((b) => {
       const key = b.dataset.key;
-      b.onclick = () => ["click", "double", "secondary"].includes(key)
-        ? mouse(key) : input(key);
+      b.onclick = () => b.closest("#keyboard") ? keypress(key) : enqueue(key);
     });
-    $("#typeForm").onsubmit = async (e) => {
+    $("#typeForm").onsubmit = (e) => {
       e.preventDefault();
-      const text = $("#typed");
-      const value = text.value;
-      if ((await input("text", { text: value })) && value === text.value)
-        text.value = "";
+      const submit = $("#sendText");
+      if (submit.disabled || disconnected || document.hidden) return;
+      submit.disabled = true;
+      keypress("text", { text: $("#typed").value });
     };
     const speed = $("#speed");
     speed.value = read("speed", 1.8);
@@ -229,6 +278,7 @@
     speed.onchange = () => store("speed", speed.value);
     speed.oninput();
     function expand(on) {
+      clearModifiers();
       document.body.classList.toggle("focus", on);
       $("#focusPad").textContent = on ? "Exit" : "Expand";
     }

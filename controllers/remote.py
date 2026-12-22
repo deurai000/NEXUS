@@ -1,5 +1,6 @@
 """Bounded touchpad actions and literal Unicode text for the interactive desktop."""
 import ctypes as ct
+from contextlib import ExitStack
 import threading
 import time
 
@@ -7,8 +8,15 @@ import win32api
 import win32con as vk
 
 lock = threading.RLock()
-KEYS = {"enter": vk.VK_RETURN, "back": vk.VK_BACK, "space": vk.VK_SPACE,
-        "left": vk.VK_LEFT, "right": vk.VK_RIGHT, "escape": vk.VK_ESCAPE}
+KEYS = {
+    "enter": vk.VK_RETURN, "back": vk.VK_BACK, "space": vk.VK_SPACE,
+    "escape": vk.VK_ESCAPE, "tab": vk.VK_TAB, "delete": vk.VK_DELETE,
+    "left": vk.VK_LEFT, "right": vk.VK_RIGHT, "up": vk.VK_UP, "down": vk.VK_DOWN,
+    "home": vk.VK_HOME, "end": vk.VK_END, "pageup": vk.VK_PRIOR, "pagedown": vk.VK_NEXT,
+    **{f"f{i}": vk.VK_F1 + i - 1 for i in range(1, 13)},
+}
+EXTENDED = {vk.VK_LEFT, vk.VK_RIGHT, vk.VK_UP, vk.VK_DOWN, vk.VK_DELETE,
+            vk.VK_HOME, vk.VK_END, vk.VK_PRIOR, vk.VK_NEXT}
 
 
 class Key(ct.Structure):
@@ -25,7 +33,7 @@ class Input(ct.Structure):
 
 
 def type_text(text):
-    if not 1 <= len(text) <= 512 or not text.isprintable():
+    if not isinstance(text, str) or not 1 <= len(text) <= 512 or not text.isprintable():
         raise ValueError("Send 1–512 printable characters.")
     data = text.encode("utf-16-le")
     events = (Input * len(data))()
@@ -51,21 +59,37 @@ def delta(value, limit=512):
 
 SHORTCUTS = {
     "copy": (vk.VK_CONTROL, ord("C")), "paste": (vk.VK_CONTROL, ord("V")),
+    "cut": (vk.VK_CONTROL, ord("X")), "select_all": (vk.VK_CONTROL, ord("A")),
+    "redo": (vk.VK_CONTROL, ord("Y")), "find": (vk.VK_CONTROL, ord("F")),
+    "save": (vk.VK_CONTROL, ord("S")), "reverse_switch": (vk.VK_MENU, vk.VK_SHIFT, vk.VK_TAB),
     "switch": (vk.VK_MENU, vk.VK_TAB), "undo": (vk.VK_CONTROL, ord("Z")),
     "previous_slide": (vk.VK_PRIOR,), "next_slide": (vk.VK_NEXT,),
     "present": (vk.VK_F5,), "end_show": (vk.VK_ESCAPE,),
 }
 
 
+# Only these combinations are exposed to the browser. Never accept raw virtual keys.
+NAVIGATION = ("left", "right", "up", "down", "home", "end", "pageup", "pagedown")
+MODIFIERS = {"ctrl": vk.VK_CONTROL, "shift": vk.VK_SHIFT, "alt": vk.VK_MENU}
+COMBINATIONS = {
+    "ctrl": (*NAVIGATION, "tab", "back", "delete", "enter"),
+    "shift": (*NAVIGATION, "tab", "enter", "f10"),
+    "ctrl+shift": (*NAVIGATION, "tab"),
+    "alt": ("left", "right", "up", "down", "tab", "enter"),
+}
+for prefix, names in COMBINATIONS.items():
+    modifiers = tuple(MODIFIERS[name] for name in prefix.split("+"))
+    for name in names:
+        SHORTCUTS[f"{prefix}+{name}"] = (*modifiers, KEYS[name])
+
+
 def shortcut(keys):
-    pressed = []
-    try:
+    # Each request owns its key releases, even if one cleanup callback fails.
+    with ExitStack() as releases:
         for key in keys:
-            win32api.keybd_event(key, 0, 0, 0)
-            pressed.append(key)
-    finally:
-        for key in reversed(pressed):
-            win32api.keybd_event(key, 0, vk.KEYEVENTF_KEYUP, 0)
+            flags = vk.KEYEVENTF_EXTENDEDKEY if key in EXTENDED else 0
+            win32api.keybd_event(key, 0, flags, 0)
+            releases.callback(win32api.keybd_event, key, 0, flags | vk.KEYEVENTF_KEYUP, 0)
 
 
 def drag(form):
@@ -106,8 +130,7 @@ def perform(form):
             win32api.mouse_event(down, 0, 0, 0, 0)
             win32api.mouse_event(up, 0, 0, 0, 0)
         elif action in KEYS:
-            win32api.keybd_event(KEYS[action], 0, 0, 0)
-            win32api.keybd_event(KEYS[action], 0, vk.KEYEVENTF_KEYUP, 0)
+            shortcut((KEYS[action],))
         elif action == "text":
             type_text(form.get("text", ""))
         else:
