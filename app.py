@@ -1,6 +1,8 @@
 import os
 import secrets
 import socket
+import time
+from threading import Lock
 from datetime import datetime, timedelta
 
 from flask import (
@@ -68,10 +70,28 @@ app.config.update(
 DEVICE_COOKIE = "__Host-nexus_device"
 
 
+# Visible controllers poll at least every 12 seconds. Allow two missed polls.
+_activity = {}
+_activity_lock = Lock()
+
+
+def active_device_ids():
+    with _activity_lock:
+        cutoff = time.monotonic() - 36
+        for device_id in list(_activity):
+            if _activity[device_id] <= cutoff:
+                del _activity[device_id]
+        return sorted(_activity)
+
+
 def current_device():
     token = request.cookies.get(DEVICE_COOKIE)
 
-    return validate_device(token)
+    device = validate_device(token)
+    if device:
+        with _activity_lock:
+            _activity[device["id"]] = time.monotonic()
+    return device
 
 
 def authenticated():
@@ -606,6 +626,7 @@ def pending_pairing_requests():
     require_local_management()
 
     return jsonify({"requests": pairing_manager.get_pending_requests(), "sharing": sharing_active(),
+                    "active_devices": active_device_ids(),
                     "uninstall": removals.pending()})
 
 

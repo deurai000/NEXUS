@@ -31,6 +31,12 @@ Start or stop the server from any tab or right-click the NEXUS tray icon. Hover 
 - **Devices** lists authorized devices and their last activity. Select **Refresh** to update the list. Select a device and confirm **Revoke access** to require pairing again.
 - **Activity** shows recent server messages. Clearing the view leaves the server running.
 
+## Pair and manage devices
+
+Choose **Pair New Device** in Overview. Scan the QR code within two minutes, enter a recognizable name on the phone and approve the matching request on Windows. Each QR code works once. The phone must finish pairing within three minutes of submitting the request.
+
+**Devices** refreshes automatically while open. **Active now** means an authenticated request arrived in the last 36 seconds. A sleeping phone can remain authorized without showing as active. Revoking a device blocks its next authenticated request. To reconnect, pair again with a new code.
+
 ## Share files and clipboard text
 
 Stop the server in NEXUS Control and enable file sharing, clipboard access or both. Restart the server and open **Files** on the paired device.
