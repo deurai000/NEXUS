@@ -8,7 +8,7 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 | :---: | :---: | :---: |
 | ![NEXUS navigation menu on a phone](docs/home.png) | ![Touchpad, speed control and keyboard shortcuts](docs/remote.png) | ![CPU, GPU and memory graphs](docs/stats.png) |
 
-*Mobile screenshots from the v4.2.0 interface. Connection state, permissions, and performance readings are simulated.*
+*Mobile screenshots from an earlier build. Connection state, permissions, and performance readings are simulated.*
 
 ## What you can do
 
@@ -21,6 +21,12 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 | Manage a desk setup | Switch audio output, control playback, adjust supported displays, and snap the active window. |
 | Move files and text | Upload to **Inbox**, download from **Outbox**, or share clipboard text after enabling the relevant permission on Windows. |
 | Finish a session | Lock, sleep, restart, or shut down the PC from **PC Controls**. |
+
+## Manage applications
+
+Open **Applications** to search installed Windows apps and web shortcuts. **Refresh** rescans Windows. Use **Edit favorites** to pin up to eight items in this browser.
+
+Choose **New workspace**, tap up to six apps in launch order, then select **Continue**. Name and save the group in **Workspaces**. Tap a saved group to launch it. If an app is missing, edit the group to remove or replace it.
 
 ## Use the touchpad
 
@@ -54,7 +60,7 @@ Open **Media** to play or pause, skip tracks, stop playback, adjust volume, mute
 
 Use a trusted local network. Both devices need to reach each other. The standard setup uses DuckDNS and Caddy for HTTPS and requires internet access for DNS and certificate setup.
 
-1. On Windows x64, open the [v4.2.0 release](https://github.com/deurai000/NEXUS/releases/tag/v4.2.0). The bundled installer includes Python and is **unsigned**. Review the source installation option below if you prefer to build your own environment.
+1. On Windows x64, check [Releases](https://github.com/deurai000/NEXUS/releases) for a NEXUS setup executable. Installers include Python and are **unsigned**. If a release only contains source files, follow [Run from source](#run-from-source).
 2. Open **NEXUS** from Start. Choose **Configure DuckDNS HTTPS** and supply your own DuckDNS hostname and token.
 3. When **Server Online** appears, select **Pair New Device**. Scan the QR code within two minutes and name your device in the browser.
 4. Check the request on the PC. Approve only the device you just paired. Open the navigation menu on your phone to choose a control.

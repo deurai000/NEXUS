@@ -485,7 +485,7 @@
   }
   if (page === "spaces") loadAppCatalog(setupWorkspaces);
   function setupWorkspaces(catalog, limited) {
-    const { select, nameOf } = workspacePicker(catalog, limited);
+    const { select, nameOf, ordered } = workspacePicker(catalog, limited);
     const colors = {
       Violet: "#c1a4ff",
       Orange: "#ffb567",
@@ -526,6 +526,8 @@
     }
     async function run(s) {
       if (active) return notify("A workspace is already starting.");
+      if (!limited && s.apps.some(id => !installed.has(id)))
+        return notify("Edit this workspace to replace missing apps before launching.");
       const state = (active = { cancel: false });
       const errors = [];
       $("#cancelRun").hidden = false;
@@ -599,13 +601,9 @@
       e.preventDefault();
       const [raw, icon, color] = fields.map((id) => $("#" + id).value);
       const name = raw.trim();
-      const selected = all("#createSpace input:checked").map((b) => b.value);
-      // Preserve the original launch order when editing an older workspace.
-      const previous = spaces[editing]?.apps || [];
-      const apps = [
-        ...previous.filter((id) => selected.includes(id)),
-        ...selected.filter((id) => !previous.includes(id)),
-      ];
+      const apps = ordered();
+      if (!limited && apps.some(id => !installed.has(id)))
+        return notify("Remove missing apps before saving.");
       if (!name || !apps.length || apps.length > 6)
         return notify("Enter a name and select 1–6 apps.");
       if (
@@ -627,5 +625,11 @@
       $("#savedSpaces").scrollIntoView();
     };
     render();
+    const draft = takeWorkspaceDraft();
+    if (draft.length) {
+      select(draft);
+      form.scrollIntoView({ block: "start" });
+      $("#spaceName").focus({ preventScroll: true });
+    }
   }
 })();

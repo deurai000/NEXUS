@@ -69,6 +69,13 @@ class CatalogTests(unittest.TestCase):
         self.scan.side_effect = OSError()
         self.assertEqual(apps.listing(refresh=True)["apps"], healthy["apps"])
 
+    def test_workspace_requires_present_targets(self):
+        with patch.object(apps, "APPLICATIONS", {"missing": ("Missing", [self.program])}), \
+                patch.object(native, "executable", return_value=None):
+            self.assertFalse(apps.listed("missing"))
+            self.assertTrue(apps.listed("github"))
+            self.assertTrue(apps.listed(apps._identifier(self.program)))
+
     def test_ignore_invalid_executables(self):
         for item in (None, "file.exe", "D:example.exe", "C:/run.cmd", r"\\server\app.exe",
                      "C:/app.exe:stream.exe", "https://example.org/test.exe"):

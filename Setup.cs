@@ -4,18 +4,18 @@ using System.IO.Compression;
 using System.Windows.Forms;
 using System.Reflection;
 using System.Diagnostics;
-[assembly: AssemblyVersion("4.2.0.0")]
 [assembly: AssemblyProduct("NEXUS")]
 class Setup {
     [STAThread]
     static int Main(string[] args) {
         bool test = args.Length == 1 && args[0] == "--verify";
+        string version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
         string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string target = test ? Path.Combine(Path.GetTempPath(), "NexusCheck-" + Guid.NewGuid()) :
                               Path.Combine(root, "Programs", "NEXUS");
         string stage = target + "-" + Guid.NewGuid();
         try {
-            if (!test && MessageBox.Show("Install NEXUS 4.2.0 for this account?\n" + target +
+            if (!test && MessageBox.Show("Install NEXUS " + version + " for this account?\n" + target +
                 "\n\nCreates a Start menu shortcut. Startup is optional.", "NEXUS Setup",
                 MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
             if (Directory.Exists(target)) throw new IOException("NEXUS is already installed. Existing files were left intact.");

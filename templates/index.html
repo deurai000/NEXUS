@@ -69,6 +69,8 @@
   <div class="favorite-editor">
     <p id="catalogStatus" role="status">Finding apps on your PC…</p>
     <button type="button" id="uninstallMode" hidden aria-expanded="false" aria-controls="uninstallPanel">Uninstall…</button>
+    <button type="button" id="newWorkspace" hidden aria-pressed="false">New workspace</button>
+    <button type="button" id="continueWorkspace" hidden class="primary">Continue</button>
     <button type="button" id="editFavorites" hidden aria-pressed="false">Edit favorites</button>
   </div>
   <section id="uninstallPanel" hidden>
@@ -109,7 +111,7 @@
 <button>Search</button><button type="button" id="forget">Clear location</button></form>
 <p id="place" role="status"></p><div id="results"></div>
 <small>City searches and weather requests go to <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Your selection is saved on this device.</small>
-<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p>Connected to {{host}} · NEXUS 4.2.0</p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
+<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p>Connected to {{host}} · NEXUS {{version}}</p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
 {% endif %}
 </div>
 {% endif %}

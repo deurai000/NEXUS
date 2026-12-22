@@ -5,6 +5,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from controllers.version import VERSION
+
 root = Path(__file__).resolve().parent
 base = Path(sys.base_prefix)
 packages = Path(sys.prefix) / 'Lib/site-packages'
@@ -62,8 +64,10 @@ with zipfile.ZipFile(out/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel=4)
         if p.is_file():
             z.write(p,Path('licenses')/p.relative_to(packages))
 
+metadata = out / "Version.cs"
+metadata.write_text(f'[assembly: System.Reflection.AssemblyVersion("{VERSION}.0")]\n', encoding="utf-8")
 compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 subprocess.run([str(compiler), '/nologo', '/target:winexe','/platform:x64',
                 '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',
-                '/resource:payload.zip,payload','/out:NEXUS-Setup-4.2.0.exe',
+                '/resource:payload.zip,payload',f'/out:NEXUS-Setup-{VERSION}.exe', str(metadata),
                 str(root/'Setup.cs')],cwd=out,check=True)

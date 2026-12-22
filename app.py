@@ -36,6 +36,7 @@ from controllers.playback import playback_status
 from controllers.network import get_network_info
 from controllers.pairing import PairingManager
 from controllers.system import get_system_stats
+from controllers.version import VERSION
 from controllers.tools_api import create_tools
 from controllers.windows import (
     control_window,
@@ -131,7 +132,7 @@ def home(page="home"):
     if not authenticated():
         return redirect(url_for("pairing_page"))
     return render_template("index.html", pages=PAGES, page=page, host=socket.gethostname(),
-                           combinations=remote.COMBINATIONS)
+                           combinations=remote.COMBINATIONS, version=VERSION)
 
 
 for key, (path, _, _) in PAGES.items():
@@ -272,11 +273,14 @@ def launch():
     try:
         result = launch_application(app_id)
 
-        return jsonify(result), (200 if result["success"] else 400)
+        if not result["success"]:
+            return jsonify(**result, error=result["message"]), 400
+        return jsonify(result)
 
     except OSError:
         return (
-            jsonify({"success": False, "message": "Unable to launch application"}),
+            jsonify(success=False, message="Unable to launch application",
+                    error="Windows could not launch this app."),
             500,
         )
 

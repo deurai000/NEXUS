@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import qrcode
+from controllers.version import VERSION
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
@@ -36,7 +37,7 @@ class NexusDesktop(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("NEXUS Control · 4.2.0")
+        self.setWindowTitle(f"NEXUS Control · {VERSION}")
         self.setWindowIcon(QIcon(str(BASE_DIR / "static/icons/icon-192.png")))
         self.quitting = False
         self.retry = QTimer(self)

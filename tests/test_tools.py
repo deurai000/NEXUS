@@ -164,7 +164,8 @@ class ToolsTests(unittest.TestCase):
                                      [False] * len(keys) + [True] * len(keys))
 
     def test_workspace(self):
-        with patch.object(tools_api,"launch_application",return_value={"success":True}) as run:
+        with patch.object(tools_api, "listed", side_effect={"chrome", "vscode"}.__contains__), \
+                patch.object(tools_api,"launch_application",return_value={"success":True}) as run:
             self.assertEqual(self.post("workspace",dict(app=["chrome","unknown"])).status_code,400)
             run.assert_not_called()
             self.assertEqual(self.post("workspace",dict(app=["chrome","vscode"])).status_code,200)

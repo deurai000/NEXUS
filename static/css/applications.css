@@ -84,6 +84,20 @@
   background: #0b0d19;
   padding: 6px;
 }
+#pages #newWorkspace {
+  color: #d9d1ff;
+  background: #25203e;
+  border-color: #4d4377;
+}
+#pages #newWorkspace, #pages #editFavorites, #pages #continueWorkspace,
+#pages #uninstallMode {
+  font-size: 0.95rem;
+}
+#pages #launchOrder {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  color: #c1b4ff;
+}
 #pages #editFavorites {
   flex: none;
   color: #ccbaff;

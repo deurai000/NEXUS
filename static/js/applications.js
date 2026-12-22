@@ -51,10 +51,27 @@ function appIcon(app) {
   return badge;
 }
 
+function searchText(value) {
+  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
 function matchesApp(app, query) {
-  return (app.name + " " + (app.id.startsWith("app-") ? "" : app.id))
-    .toLocaleLowerCase()
-    .includes(query);
+  const alias = app.id.startsWith("app-") ? "" : app.id;
+  const text = searchText(app.name + " " + alias);
+  return searchText(query.trim()).split(/\s+/).every(word => text.includes(word));
+}
+
+function takeWorkspaceDraft() {
+  if (location.hash !== "#new") return [];
+  try {
+    const key = "nexus.workspaceDraft";
+    const ids = JSON.parse(sessionStorage.getItem(key));
+    sessionStorage.removeItem(key);
+    history.replaceState(null, "", location.pathname);
+    if (Array.isArray(ids) && ids.length <= 6 && ids.every(id => typeof id === "string"))
+      return [...new Set(ids)];
+  } catch { /* A workspace can still be created manually. */ }
+  return [];
 }
 
 function setupUninstall(apps) {
@@ -68,6 +85,10 @@ function setupUninstall(apps) {
     if (!app.web) picker.add(new Option(app.name, app.id));
   }
   button.hidden = !apps.length;
+  if (!apps.length) {
+    panel.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+  }
   button.onclick = () => {
     panel.hidden = !panel.hidden;
     button.setAttribute("aria-expanded", String(!panel.hidden));
@@ -88,7 +109,7 @@ function setupUninstall(apps) {
     )
       return;
     send.disabled = picker.disabled = true;
-    $("#editFavorites").disabled = $("#scanApps").disabled = true;
+    $("#newWorkspace").disabled = $("#editFavorites").disabled = $("#scanApps").disabled = true;
     progress.textContent = "Sending request…";
     try {
       const job = await api("uninstall", { app_id: picker.value });
@@ -123,7 +144,7 @@ function setupUninstall(apps) {
     } catch (error) {
       progress.textContent = error.message + " Check the PC before retrying.";
     } finally {
-      $("#editFavorites").disabled = $("#scanApps").disabled = false;
+      $("#newWorkspace").disabled = $("#editFavorites").disabled = $("#scanApps").disabled = false;
       picker.disabled = false;
       send.disabled = !picker.value;
     }
@@ -138,6 +159,7 @@ function setupApplications(read, store) {
   const edit = $("#editFavorites");
   const refresh = $("#scanApps");
   loadAppCatalog((apps, limited, removable) => {
+    if (limited) removable = [];
     setupUninstall(apps.filter((app) => removable.includes(app.id)));
     const groups = [$("#pinned"), $("#installed"), $("#web")];
     for (const group of groups) group.replaceChildren();
@@ -148,16 +170,45 @@ function setupApplications(read, store) {
         [...favorites].filter((id) => available.has(id)).slice(0, 8),
       );
     }
-    let editing = false;
+    const workspace = $("#newWorkspace"), next = $("#continueWorkspace");
+    const selection = new Set();
+    let editing = false, grouping = false;
+    workspace.hidden = false;
+    workspace.onclick = () => {
+      if (refresh.disabled && !grouping) return;
+      grouping = !grouping;
+      selection.clear();
+      workspace.textContent = grouping ? "Cancel" : "New workspace";
+      workspace.setAttribute("aria-pressed", String(grouping));
+      edit.hidden = refresh.disabled = grouping;
+      next.hidden = !grouping;
+      $("#uninstallMode").hidden = grouping || !removable.length;
+      $("#uninstallMode").setAttribute("aria-expanded", "false");
+      $("#uninstallPanel").hidden = true;
+      search.value = "";
+      arrange();
+      window.scrollTo(0, 0);
+    };
+    next.onclick = () => {
+      if (!grouping || !selection.size) return;
+      try {
+        sessionStorage.setItem("nexus.workspaceDraft", JSON.stringify([...selection]));
+      } catch {
+        return notify("Browser storage unavailable. Select apps in Workspaces instead.");
+      }
+      location.assign("/workspaces#new");
+    };
     function arrange() {
       const query = search.value.trim().toLocaleLowerCase();
+      next.disabled = !selection.size;
       let matches = 0;
       for (const app of apps) {
         const tile = tiles.get(app.id);
         tile.hidden = !matchesApp(app, query);
         if (!tile.hidden) matches++;
         const pinned = favorites.has(app.id);
-        if (editing) tile.setAttribute("aria-pressed", String(pinned));
+        if (grouping) tile.setAttribute("aria-pressed", String(selection.has(app.id)));
+        else if (editing) tile.setAttribute("aria-pressed", String(pinned));
         else tile.removeAttribute("aria-pressed");
         const dest = groups[!editing && pinned ? 0 : app.web ? 2 : 1];
         if (tile.parentElement !== dest) dest.append(tile);
@@ -168,6 +219,11 @@ function setupApplications(read, store) {
         ).length;
         group.parentElement.hidden = !count;
         group.previousElementSibling.querySelector("small").textContent = count;
+      }
+      if (grouping) {
+        $("#catalogStatus").textContent = selection.size + " / 6 · " +
+          (matches ? "Tap apps in launch order" : "No matching apps");
+        return;
       }
       $("#catalogStatus").textContent = !matches
         ? "No matching applications."
@@ -194,6 +250,7 @@ function setupApplications(read, store) {
     edit.onclick = () => {
       if (refresh.disabled && !editing) return;
       editing = !editing;
+      workspace.hidden = editing;
       edit.textContent = editing ? "Done" : "Edit favorites";
       edit.setAttribute("aria-pressed", String(editing));
       refresh.disabled = editing;
@@ -211,6 +268,14 @@ function setupApplications(read, store) {
       tile.querySelector(".app-label").textContent = app.name;
       tile.prepend(appIcon(app));
       tile.onclick = async () => {
+        if (grouping) {
+          if (!selection.delete(app.id)) {
+            if (selection.size >= 6) return notify("Choose up to six apps.");
+            selection.add(app.id);
+          }
+          arrange();
+          return;
+        }
         if (editing) return toggle(app.id);
         tile.disabled = true;
         try {
@@ -230,6 +295,7 @@ function workspacePicker(apps, limited) {
   const choices = $("#appChoices");
   const search = $("#appSearch");
   const entries = new Map();
+  const order = new Set();
   const names = new Map(apps.map((app) => [app.id, app.name]));
   const nameOf = (id) =>
     names.get(id) || (id.startsWith("app-") ? "Unavailable app" : id);
@@ -254,6 +320,7 @@ function workspacePicker(apps, limited) {
       if (!label.hidden) matches++;
     }
     $("#selectedApps").textContent = count + " / 6 selected";
+    $("#launchOrder").textContent = [...order].map(nameOf).join(" → ");
     $("#catalogStatus").textContent = !matches
       ? "No matching applications."
       : limited
@@ -269,9 +336,13 @@ function workspacePicker(apps, limited) {
       event.target.checked = false;
       notify("Choose up to six applications.");
     }
+    if (event.target.checked) order.add(event.target.value);
+    else order.delete(event.target.value);
     update();
   };
   function select(ids) {
+    order.clear();
+    for (const id of ids) order.add(id);
     for (const [id, entry] of entries) {
       if (entry.missing) {
         entry.label.remove();
@@ -288,5 +359,5 @@ function workspacePicker(apps, limited) {
   }
   select([]);
   $("#createSpace .primary").disabled = false;
-  return { select, nameOf };
+  return { select, nameOf, ordered: () => [...order] };
 }
