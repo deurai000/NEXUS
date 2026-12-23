@@ -106,12 +106,20 @@ Use a trusted local network. Both devices need to reach each other. The standard
 
 Closing the desktop window leaves NEXUS in the system tray. Use **Quit NEXUS** to exit. Starting the server at Windows sign-in is optional.
 
+## HTTPS and local networking
+
+Use the hostname in the pairing QR code. Both HTTPS modes listen on port 8443 on the selected private IPv4 address. The Flask backend stays on `127.0.0.1:5000`. Keep router port forwarding disabled. NEXUS does not change router settings.
+
+- **DuckDNS** requires the hostname to resolve only to the selected PC address. If startup fails, check for stale A or AAAA records, router DNS filtering and the PC clock.
+- **Local mode** uses `https://nexus.local:8443/` and local discovery on the selected interface. It requires a device that already trusts this PC's Caddy certificate authority. Direct IP URLs are no longer offered. Setup does not add a trusted root. If the browser shows a certificate warning, stop and use the DuckDNS setup above.
+- **Server Online** means the PC verified the certificate chain and hostname at startup. Each phone or tablet must also trust the certificate. A private address alone does not establish that a network is safe.
+
 ## Upgrade or uninstall on Windows
 
 - **Upgrade** by choosing **Quit NEXUS** in the system tray, then running the new setup executable. Setup checks the bundled runtime before replacing an existing installation. Use the same Windows account. No separate Python installation is required.
 - **Uninstall** from **Windows Settings → Apps → Installed apps → NEXUS**. Setup removes the bundled program, Start menu shortcut and matching Windows sign-in entry. Older releases need an upgrade to v3.3.0 or later to add this option.
 - **Data stays on this PC** in `%LOCALAPPDATA%\Programs\NEXUS\data`. Reinstalling reuses preferences, remembered permissions, authorized devices, DuckDNS credentials and transfer folders. Before giving away a PC, revoke devices and remove private data separately. Extra files outside this folder may be retained in a sibling `NEXUS.previous-*` directory.
-- **Verify a build** with `NEXUS-Setup-3.3.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+- **Verify a build** with `NEXUS-Setup-4.0.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
 
 ## Security and privacy
 

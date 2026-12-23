@@ -18,7 +18,6 @@ BASE_DIR = Path(__file__).resolve().parent
 
 REQUIRED_PORTS = {
     5000: "Flask Backend",
-    2019: "Caddy Administration",
     8443: "NEXUS HTTPS",
 }
 
@@ -26,8 +25,6 @@ REQUIRED_PORTS = {
 def check_ports():
 
     for port, service in REQUIRED_PORTS.items():
-        if port == 2019 and trusted.hostname():
-            continue
 
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
 
@@ -75,22 +72,7 @@ def configure_caddy():
     if not ip:
         raise ConnectionError("No network connection detected.")
 
-    config = f"""
-{{
-    auto_https disable_redirects
-}}
-
-https://{ip}:8443, https://nexus.local:8443 {{
-    tls internal
-
-    respond /api/local/* 404
-
-    reverse_proxy 127.0.0.1:5000
-}}
-"""
-
-    if trusted.hostname():
-        config = trusted.caddy_config(ip)
+    config = trusted.caddy_config(ip)
 
     caddyfile = BASE_DIR / "Caddyfile"
 
@@ -165,7 +147,10 @@ def start_nexus():
 
         network = configure_caddy()
 
-        proxy_env = trusted.proxy_environment(network["ip"]) if secure else None
+        proxy_env = trusted.proxy_environment(network["ip"]) if secure else os.environ.copy()
+        proxy_env.pop("NEXUS_MANAGEMENT_TOKEN", None)
+        if not secure:
+            proxy_env.pop("DUCKDNS_API_TOKEN", None)
         print("Starting Flask backend...", flush=True)
 
         backend = subprocess.Popen(
@@ -187,10 +172,8 @@ def start_nexus():
             stderr=subprocess.DEVNULL if secure else None,
         )
 
-        if secure:
-            trusted.wait_trusted(proxy, network["ip"])
-        else:
-            wait_for_port(proxy, 8443, "Caddy")
+        trusted.wait_trusted(proxy, network["ip"])
+        if not secure:
             discovery = NexusDiscovery()
             discovery.start(network["ip"])
 
