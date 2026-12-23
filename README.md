@@ -22,6 +22,16 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 | Move files and text | Upload to **Inbox**, download from **Outbox**, or share clipboard text after enabling the relevant permission on Windows. |
 | Finish a session | Lock, sleep, restart, or shut down the PC from **PC Controls**. |
 
+## Share files and clipboard text
+
+Stop the server in NEXUS Control and enable file sharing, clipboard access or both. Restart the server and open **Files** on the paired device.
+
+- **Send to PC** lets you review filenames and sizes before uploading to Inbox. Each supported file must be nonempty and at most 50 MiB. Existing files are never overwritten. Stop a batch after the current file or retry the remaining files without resending successful uploads.
+- **From PC** lists supported files you place in Outbox. On Windows, choose **Open Inbox and Outbox folder**. Move files out of Outbox when you no longer want them shared.
+- **Shared clipboard** exchanges text only on request. **Clear text** clears the page, leaving both system clipboards alone. Hiding the page or losing the connection also clears the text field.
+
+The last 30 transfer results, including filenames, are stored in this browser. Use **Clear** under Transfer history to remove them.
+
 ## Power and displays
 
 In NEXUS Control on Windows, stop the server and enable **PC power controls** or **Display projection** before restarting the server. Both are off by default. The switches apply to all paired devices until you quit NEXUS.
