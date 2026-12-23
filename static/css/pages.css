@@ -324,3 +324,52 @@ summary {
     grid-column: auto;
   }
 }
+
+/* Keep recovery reachable on short screens and phones with a display cutout. */
+#sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-left: max(16px, env(safe-area-inset-left));
+}
+#sidebar > * { flex-shrink: 0; }
+header { padding-inline: max(var(--edge), env(safe-area-inset-left)) max(var(--edge), env(safe-area-inset-right)); }
+header h1 { min-width: 0; overflow-wrap: anywhere; }
+header #offline {
+  flex: none;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #885238;
+  border-radius: 14px;
+  background: #39271f;
+  font-size: 14px;
+}
+header #offline[hidden] { display: none; }
+@media (max-width: 480px) {
+  header:has(#offline:not([hidden])) { gap: 8px; }
+  header:has(#offline:not([hidden])) h1 { font-size: 16px; }
+  #menu { flex-shrink: 0; }
+  #pages :is(input, select, textarea) { font-size: max(16px, 1em); }
+}
+
+#pages #computers {
+  display: grid;
+  width: min(100%, 760px);
+  gap: 16px;
+  margin-inline: auto;
+}
+#computers section {
+  min-width: 0;
+  background: #121627;
+  border: 1px solid #303650;
+  border-radius: 20px;
+  padding: clamp(15px, 3vw, 28px);
+  overflow-wrap: anywhere;
+}
+#computers :is(label, small, input) { display: block; width: 100%; }
+#computers :is(small, p) { color: #bdc3de; margin: 8px 0 14px; }
+#computers input { margin: 6px 0 14px; }
+#computers a { color: #aeb5ff; text-decoration: underline; }
+#computers .pc-row { padding: 16px 0; border-top: 1px solid #303650; }
+#computers .pc-row button { margin-left: 16px; }
+#computers #pcStatus[data-online="true"] { color: #54e7ae; }

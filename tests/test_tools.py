@@ -55,6 +55,38 @@ class ToolsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             exchange.receive("a.txt", io.BytesIO(),exchange.LIMIT+1)
 
+    def test_upload_boundaries_and_partial_cleanup(self):
+        for data, declared in [(b"ab", 3), (b"abcd", 3), (b"", 0)]:
+            with self.assertRaises(ValueError):
+                exchange.receive("test.txt", io.BytesIO(data), declared)
+            self.assertEqual(list(exchange.folder("Inbox").iterdir()), [])
+        with patch.object(exchange, "LIMIT", 3):
+            self.assertEqual(self.post("files", b"abcd").status_code, 413)
+            self.assertEqual(self.post("files", b"abc").status_code, 201)
+
+    def test_upload_names_and_outbox_limits(self):
+        for name in ("..%2Ftest.txt", "..%5Ctest.txt", "bad%FF.txt", "CON.pdf"):
+            self.headers["X-File-Name"] = name
+            self.assertEqual(self.post("files", b"test").status_code, 400)
+        self.headers["X-File-Name"] = "caf%C3%A9.txt"
+        self.assertEqual(self.post("files", b"ok").status_code, 201)
+        self.assertEqual((exchange.folder("Inbox") / "café.txt").read_bytes(), b"ok")
+        outbox = exchange.folder("Outbox")
+        (outbox / "empty.txt").touch()
+        (outbox / "large.txt").write_bytes(b"abcd")
+        with patch.object(exchange, "LIMIT", 3):
+            self.assertEqual(exchange.listing(), [])
+            self.assertEqual(self.client.get("/api/tools/files/large.txt").status_code, 404)
+
+    def test_clipboard_unicode_and_file_permissions_are_independent(self):
+        with patch.dict(os.environ, NEXUS_CLIPBOARD="1", NEXUS_FILES="0"), \
+                patch.object(tools_api.sharing, "clipboard") as clip:
+            text = "क" * 2048
+            self.assertEqual(self.post("clipboard", {"action":"write", "text":text}).status_code, 200)
+            clip.SetClipboardText.assert_called_once()
+            self.assertEqual(self.post("clipboard", {"action":"write", "text":text+"x"}).status_code, 400)
+            self.assertEqual(self.client.get("/api/tools/files").status_code, 403)
+
     def test_remote(self):
         with patch.object(remote,"win32api") as api:
             api.GetCursorPos.return_value=(10,20)
@@ -164,7 +196,8 @@ class ToolsTests(unittest.TestCase):
                                      [False] * len(keys) + [True] * len(keys))
 
     def test_workspace(self):
-        with patch.object(tools_api,"launch_application",return_value={"success":True}) as run:
+        with patch.object(tools_api, "listed", side_effect={"chrome", "vscode"}.__contains__), \
+                patch.object(tools_api,"launch_application",return_value={"success":True}) as run:
             self.assertEqual(self.post("workspace",dict(app=["chrome","unknown"])).status_code,400)
             run.assert_not_called()
             self.assertEqual(self.post("workspace",dict(app=["chrome","vscode"])).status_code,200)

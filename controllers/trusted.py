@@ -42,9 +42,17 @@ def store_token(token):
     tmp.replace(SECRET)
 
 
-def proxy_environment(ip):
-    if not any(ipaddress.ip_address(ip) in subnet for subnet in PRIVATE):
+def require_private(ip):
+    try:
+        address = ipaddress.IPv4Address(ip)
+    except (ValueError, TypeError):
+        raise ConnectionError("Select a private IPv4 network.") from None
+    if str(address) != ip or not any(address in subnet for subnet in PRIVATE):
         raise ConnectionError("Connect the PC to a private IPv4 network.")
+
+
+def proxy_environment(ip):
+    require_private(ip)
     token = win32crypt.CryptUnprotectData(SECRET.read_bytes(), None, None, None, 1)[1].decode()
     query = urllib.parse.urlencode(dict(domains=hostname().split(".")[0], token=token, ip=ip))
     try:
@@ -64,23 +72,43 @@ def proxy_environment(ip):
     return env
 
 
-def caddy_config(ip):
+def caddy_config(ip, tail_host=None):
+    from controllers.network import check_tail, local_name, mode
+    if mode() == "tailscale":
+        if not tail_host:
+            raise ConnectionError("Tailscale identity required.")
+        check_tail(tail_host, ip)
+    else:
+        require_private(ip)
+        if tail_host:
+            raise ValueError("Unexpected private network hostname.")
+    host = hostname() if mode() == "auto" else None
+    tls = """tls {
+        dns duckdns {env.DUCKDNS_API_TOKEN}
+        resolvers 1.1.1.1 8.8.8.8
+        propagation_timeout 5m
+    }""" if host else "tls internal"
+    allowed = "10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
+    if tail_host:
+        tls = "tls {\n        get_certificate tailscale\n    }"
+        allowed = "100.64.0.0/10"
     return f"""{{
     admin off
+    persist_config off
+    skip_install_trust
     auto_https disable_redirects
+    servers {{
+        strict_sni_host
+    }}
     log {{
         output discard
     }}
 }}
 
-https://{hostname()}:8443 {{
+https://{tail_host or host or local_name()}:8443 {{
     bind {ip}
-    tls {{
-        dns duckdns {{env.DUCKDNS_API_TOKEN}}
-        resolvers 1.1.1.1 8.8.8.8
-        propagation_timeout 5m
-    }}
-    @outside not remote_ip private_ranges
+    {tls}
+    @outside not remote_ip {allowed}
     respond @outside 403
     respond /api/local/* 404
     reverse_proxy 127.0.0.1:5000
@@ -88,28 +116,58 @@ https://{hostname()}:8443 {{
 """
 
 
-def wait_trusted(proxy, ip):
-    host = hostname()
-    context = ssl.create_default_context()
-    print("Waiting for DNS and trusted HTTPS. First setup may take several minutes.", flush=True)
-    deadline = time.monotonic() + 420
-    dns_ok = False
-    from controllers.network import get_local_ip
+def resolves_only_to(host, ip):
+    addresses = socket.getaddrinfo(host, 8443, type=socket.SOCK_STREAM)
+    return {entry[4][0] for entry in addresses} == {ip}
+
+
+def verify_https(host, ip, root=None):
+    context = ssl.create_default_context(cafile=str(root) if root else None)
+    with socket.create_connection((ip, 8443), timeout=4) as conn:
+        with context.wrap_socket(conn, server_hostname=host):
+            pass
+
+
+def wait_trusted(proxy, ip, tail_host=None):
+    from controllers.network import check_tail, get_local_ip, local_name, mode, tail_identity
+
+    if tail_host:
+        check_tail(tail_host, ip)
+    else:
+        require_private(ip)
+    domain = tail_host or (hostname() if mode() == "auto" else None)
+    host = domain or local_name()
+    root = None
+    if not domain:
+        root = Path(os.environ["APPDATA"]) / "Caddy/pki/authorities/local/root.crt"
+        print("Checking local HTTPS. Your device must trust this PC's Caddy root.", flush=True)
+    else:
+        print("Waiting for DNS and trusted HTTPS. First setup may take several minutes.", flush=True)
+    deadline = time.monotonic() + (420 if domain else 30)
+    dns_ok = not domain
     while time.monotonic() < deadline:
-        if get_local_ip() != ip:
+        if tail_host:
+            if tail_identity() != (host, ip):
+                raise ConnectionError("Tailscale address changed during startup.")
+        elif get_local_ip() != ip:
             raise ConnectionError("Network changed during HTTPS startup.")
         if proxy.poll() is not None:
-            raise RuntimeError("Trusted proxy stopped. Check Caddy and network settings.")
+            raise RuntimeError("HTTPS proxy stopped. Check Caddy and network settings.")
         try:
-            dns_ok = set(socket.gethostbyname_ex(host)[2]) == {ip}
+            if tail_host:
+                dns_ok = set(socket.gethostbyname_ex(host)[2]) == {ip}
+            elif domain:
+                dns_ok = resolves_only_to(host, ip)
             if dns_ok:
-                with socket.create_connection((ip, 8443), timeout=4) as conn:
-                    with context.wrap_socket(conn, server_hostname=host):
-                        return
+                verify_https(host, ip, root)
+                return
+        except ssl.SSLCertVerificationError:
+            raise RuntimeError("HTTPS certificate verification failed. Check the hostname, clock and trust chain.") from None
         except OSError:
             pass
-        time.sleep(3)
+        time.sleep(3 if domain else 1)
+    if tail_host:
+        raise ConnectionError("Check Tailscale MagicDNS, HTTPS certificates and device access.")
     if not dns_ok:
-        raise ConnectionError("DNS does not resolve to this PC. Check LAN DNS or router rebind filtering.")
-    raise ConnectionError("Trusted certificate not ready. Retrying HTTPS setup.")
-
+        raise ConnectionError("DNS must resolve only to this PC. Check DNS records or router rebind filtering.")
+    raise ConnectionError("Certificate not ready. Retrying HTTPS setup.")

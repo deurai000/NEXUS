@@ -5,6 +5,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from controllers.version import VERSION
+
 root = Path(__file__).resolve().parent
 base = Path(sys.base_prefix)
 packages = Path(sys.prefix) / 'Lib/site-packages'
@@ -14,6 +16,10 @@ caddy = root / 'data/caddy-duckdns.exe'
 assert caddy.is_file()
 assert sys.version_info[:2] == (3, 13)
 allowed = set(["blinker", "click", "colorama", "comtypes", "flask", "ifaddr", "itsdangerous", "jinja2", "markupsafe", "PIL", "psutil", "pycaw", "PySide6", "pythoncom.py", "pywin32.pth", "pywin32_system32", "qrcode", "screen_brightness_control", "screeninfo", "shiboken6", "waitress", "werkzeug", "win32", "win32com", "win32comext", "wmi.py", "zeroconf", "winrt", "typing_extensions.py"])
+
+
+allowed.update(["aioice", "aiortc", "av", "av.libs", "cryptography", "dns", "google_crc32c",
+                "OpenSSL", "pyee", "pylibsrtp", "cffi", "pycparser", "_cffi_backend.cp313-win_amd64.pyd"])
 
 
 def include(path):
@@ -30,7 +36,7 @@ def include(path):
 
 
 with zipfile.ZipFile(out/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel=4) as z:
-    for name in ('desktop.py','app.py','start_nexus.py','README.md'):
+    for name in ('desktop.py','app.py','start_nexus.py','README.md','Verify-Update.ps1'):
         z.write(root/name,name)
     z.write(root/'config.example.py','config.py')
     z.write(caddy, 'data/caddy-duckdns.exe')
@@ -62,8 +68,19 @@ with zipfile.ZipFile(out/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel=4)
         if p.is_file():
             z.write(p,Path('licenses')/p.relative_to(packages))
 
+metadata = out / "Version.cs"
+metadata.write_text(f'[assembly: System.Reflection.AssemblyVersion("{VERSION}.0")]\n', encoding="utf-8")
 compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-subprocess.run([str(compiler), '/nologo', '/target:winexe','/platform:x64',
-                '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',
-                '/resource:payload.zip,payload','/out:NEXUS-Setup-4.2.0.exe',
-                str(root/'Setup.cs')],cwd=out,check=True)
+# Both binaries carry an exact list of packaged files for conservative cleanup.
+with zipfile.ZipFile(out/'payload.zip', 'a', zipfile.ZIP_DEFLATED) as z:
+    names = [name.replace('/', chr(92)) for name in z.namelist()]
+    names.extend(['Uninstall-NEXUS.exe', '.nexus-retained'])
+    (out/'files.txt').write_text(chr(10).join(names), encoding='utf-8')
+    common = [str(compiler), '/nologo', '/target:winexe', '/platform:x64',
+              '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
+              '/resource:files.txt,files']
+    sources = [str(metadata), str(root/'Setup.cs')]
+    subprocess.run(common + ['/define:UNINSTALL', '/out:Uninstall-NEXUS.exe'] + sources, cwd=out, check=True)
+    z.write(out/'Uninstall-NEXUS.exe', 'Uninstall-NEXUS.exe')
+subprocess.run(common + ['/resource:payload.zip,payload', f'/out:NEXUS-Setup-{VERSION}.exe'] + sources,
+               cwd=out, check=True)

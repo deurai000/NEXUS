@@ -1,6 +1,8 @@
 import os
 import secrets
 import socket
+import time
+from threading import Lock
 from datetime import datetime, timedelta
 
 from flask import (
@@ -18,6 +20,8 @@ from flask import (
 from waitress import serve
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from controllers.approval import ApprovalGate
+from controllers import security
 from controllers.foundation import configure_errors, load_settings
 from controllers import applications, routines, screen, uninstall, remote
 from controllers.applications import launch_application
@@ -33,9 +37,11 @@ from controllers.auth import (
 from controllers.display import change_display_mode, get_display_status
 from controllers.media import control_media, get_audio_status
 from controllers.playback import playback_status
-from controllers.network import get_network_info
+from controllers.network import get_network_info, mode, local_name
+from controllers.discovery import LocalPCs
 from controllers.pairing import PairingManager
 from controllers.system import get_system_stats
+from controllers.version import VERSION
 from controllers.tools_api import create_tools
 from controllers.windows import (
     control_window,
@@ -48,14 +54,20 @@ initialize_database()
 
 app = Flask(__name__)
 configure_errors(app)
+app.before_request(security.throttle)
+app.after_request(security.log_result)
 pairing_manager = PairingManager()
+local_pcs = LocalPCs()
 MANAGEMENT_TOKEN = os.environ.pop("NEXUS_MANAGEMENT_TOKEN", "")
+approval_gate = ApprovalGate(os.environ.pop("NEXUS_APPROVAL_GATE", None))
 app.secret_key = config.SECRET_KEY
 
 # Trust the single local Caddy reverse proxy.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 app.config.update(
+    SESSION_COOKIE_NAME="__Host-nexus_session",
+    SESSION_COOKIE_PATH="/",
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=True,
     SESSION_COOKIE_SAMESITE="Strict",
@@ -67,10 +79,29 @@ app.config.update(
 DEVICE_COOKIE = "__Host-nexus_device"
 
 
+# Visible controllers poll at least every 12 seconds. Allow two missed polls.
+_activity = {}
+_activity_lock = Lock()
+
+
+def active_device_ids():
+    with _activity_lock:
+        cutoff = time.monotonic() - 36
+        for device_id in list(_activity):
+            if _activity[device_id] <= cutoff:
+                del _activity[device_id]
+        return sorted(_activity)
+
+
 def current_device():
     token = request.cookies.get(DEVICE_COOKIE)
 
-    return validate_device(token)
+    device = validate_device(token)
+    if device:
+        security.enforce(device)
+        with _activity_lock:
+            _activity[device["id"]] = time.monotonic()
+    return device
 
 
 def authenticated():
@@ -106,6 +137,8 @@ def security_headers(response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Referrer-Policy"] = "no-referrer"
 
     return response
@@ -123,6 +156,8 @@ PAGES = {
     "window": ("/windows", "panels-top-left", "Windows"),
     "spaces": ("/workspaces", "layers", "Workspaces"),
     "power": ("/power", "power", "PC Controls"),
+    "screen": ("/screen", "monitor", "Live Desktop"),
+    "computers": ("/computers", "monitor", "My PCs"),
     "settings": ("/settings", "settings", "Settings"),
 }
 
@@ -131,7 +166,7 @@ def home(page="home"):
     if not authenticated():
         return redirect(url_for("pairing_page"))
     return render_template("index.html", pages=PAGES, page=page, host=socket.gethostname(),
-                           combinations=remote.COMBINATIONS)
+                           combinations=remote.COMBINATIONS, version=VERSION)
 
 
 for key, (path, _, _) in PAGES.items():
@@ -147,6 +182,13 @@ def connection():
 
 # Device pairing replaces the traditional password login.
 # Authorization still relies on a revocable, securely stored device token.
+@app.get("/api/computers")
+def computers_status():
+    if not authenticated():
+        abort(401)
+    return jsonify(mode=mode(), nearby=local_pcs.hosts() if mode() == "lan" else [])
+
+
 @app.get("/login")
 def login():
     return redirect(url_for("home") if authenticated() else url_for("pairing_page"))
@@ -174,7 +216,7 @@ def devices():
         return redirect(url_for("pairing_page"))
 
     return render_template(
-        "devices.html", devices=get_devices(), current_id=device["id"]
+        "devices.html", devices=[row for row in get_devices() if row["id"] == device["id"]], current_id=device["id"]
     )
 
 
@@ -189,21 +231,15 @@ def remove_device(device_id):
 
     validate_csrf()
 
+    if device_id != device["id"]:
+        abort(403, description="Manage other devices in NEXUS Control on Windows.")
     revoke_device(device_id)
-
-    if device_id == device["id"]:
-
-        session.clear()
-
-        response = make_response(redirect(url_for("login")))
-
-        response.delete_cookie(
-            DEVICE_COOKIE, path="/", secure=True, httponly=True, samesite="Strict"
-        )
-
-        return response
-
-    return redirect(url_for("devices"))
+    session.clear()
+    response = make_response(redirect(url_for("pairing_page")))
+    response.delete_cookie(
+        DEVICE_COOKIE, path="/", secure=True, httponly=True, samesite="Strict"
+    )
+    return response
 
 
 # Live hardware monitoring
@@ -221,6 +257,8 @@ def power_control():
     if not authenticated():
         return jsonify(error="Unauthorized"), 401
     validate_csrf()
+    if os.environ.get("NEXUS_POWER") != "1":
+        return jsonify(error="Enable PC power controls on Windows first."), 403
     action = request.form.get("action")
     if not action or action != request.form.get("confirm"):
         return jsonify(error="Confirmation required"), 400
@@ -272,11 +310,14 @@ def launch():
     try:
         result = launch_application(app_id)
 
-        return jsonify(result), (200 if result["success"] else 400)
+        if not result["success"]:
+            return jsonify(**result, error=result["message"]), 400
+        return jsonify(result)
 
     except OSError:
         return (
-            jsonify({"success": False, "message": "Unable to launch application"}),
+            jsonify(success=False, message="Unable to launch application",
+                    error="Windows could not launch this app."),
             500,
         )
 
@@ -350,7 +391,11 @@ def display_control():
 
     validate_csrf()
 
+    if os.environ.get("NEXUS_PROJECTION") != "1":
+        return jsonify(error="Enable Display projection on Windows first."), 403
     mode = request.form.get("mode", "")
+    if not mode or mode != request.form.get("confirm"):
+        return jsonify(error="Confirm this projection change."), 400
 
     try:
         return jsonify(change_display_mode(mode))
@@ -422,6 +467,9 @@ def window_control():
         return jsonify({"success": False, "message": "Unauthorized"}), 401
 
     validate_csrf()
+
+    if os.environ.get("NEXUS_INPUT") != "1":
+        return jsonify(error="Enable remote input on Windows first."), 403
 
     action = request.form.get("action", "")
 
@@ -513,12 +561,13 @@ def redeem_pairing():
     if not isinstance(request_secret, str):
         return jsonify({"error": "Invalid request secret."}), 400
 
-    device_name = pairing_manager.consume_approved(request_id, request_secret)
+    approval = pairing_manager.consume_approved(request_id, request_secret)
 
-    if device_name is None:
+    if approval is None:
         return jsonify({"error": "Request not approved or expired."}), 403
 
-    device_token = authorize_device(device_name, remember=True)
+    device_name, read_only = approval
+    device_token = authorize_device(device_name, remember=True, read_only=read_only)
 
     session.clear()
     session.permanent = True
@@ -565,16 +614,21 @@ app.register_blueprint(uninstall.routes(removals, current_device, validate_csrf,
 
 @app.before_request
 def guard_pc_approval():
-    # Serialize in-flight input with creation of uninstall prompts.
-    if request.path in ("/api/tools/input", "/api/screen/pointer", "/api/windows/control"):
+    # The desktop owns this mutex throughout each local approval dialog.
+    if request.path in ("/api/tools/input", "/api/screen/pointer", "/api/screen/keyboard", "/api/windows/control"):
         remote.lock.acquire()
         g.input_guard = True
-        if removals.waiting():
+        if removals.waiting() or not approval_gate.acquire():
+            return jsonify(error="Remote input paused for Windows approval."), 409
+        g.approval_guard = True
+        if pairing_manager.get_pending_requests():
             return jsonify(error="Remote input paused for Windows approval."), 409
 
 
 @app.teardown_request
 def release_input_guard(error):
+    if g.pop("approval_guard", False):
+        approval_gate.release()
     if g.pop("input_guard", False):
         remote.lock.release()
 
@@ -596,6 +650,7 @@ def pending_pairing_requests():
     require_local_management()
 
     return jsonify({"requests": pairing_manager.get_pending_requests(), "sharing": sharing_active(),
+                    "active_devices": active_device_ids(),
                     "uninstall": removals.pending()})
 
 
@@ -617,7 +672,10 @@ def decide_pairing_request():
     if not isinstance(approved, bool):
         return jsonify({"error": "Invalid decision."}), 400
 
-    success = pairing_manager.decide(request_id, approved)
+    read_only = data.get("read_only", False)
+    if not isinstance(read_only, bool):
+        abort(400)
+    success = pairing_manager.decide(request_id, approved, read_only)
 
     if not success:
         return jsonify({"error": "Request expired or unavailable."}), 404
@@ -629,6 +687,8 @@ def decide_pairing_request():
 def generate_pairing():
     require_local_management()
 
+    if os.environ.get("NEXUS_ACTIVE_URL"):
+        return jsonify(pairing_manager.generate(os.environ["NEXUS_ACTIVE_URL"]))
     network = get_network_info()
 
     if not network["ip"]:
@@ -659,6 +719,10 @@ if __name__ == "__main__":
     print("Access NEXUS through Caddy HTTPS.")
     print("Press Ctrl+C to stop the server.")
 
+    if mode() == "lan":
+        import atexit
+        local_pcs.start(os.environ["NEXUS_LAN_IP"], local_name())
+        atexit.register(local_pcs.stop)
     routines.start()
     serve(
         app,

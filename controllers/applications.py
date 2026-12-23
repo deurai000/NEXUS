@@ -124,7 +124,7 @@ def app_icon(key):
 
 
 def listed(key):
-    return key in APPLICATIONS or key in WEBSITES or (key.startswith("app-") and key in catalog())
+    return key in WEBSITES or key in catalog()
 
 
 def launch_application(app_id):

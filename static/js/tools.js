@@ -32,17 +32,22 @@
     }
   }
   async function permissions() {
+    const windows = page === "window" ? all("[data-window]") : [];
+    for (const button of windows) button.disabled = true;
     try {
       const p = await send("permissions");
+      for (const button of windows) button.disabled = !p.input;
       const labels = {
         input: "Remote input",
         files: "File sharing",
         clipboard: "Clipboard",
+        power: "PC power controls",
+        projection: "Display projection",
       };
       if ($("#permissions"))
-        $("#permissions").textContent = Object.keys(labels)
+        $("#permissions").textContent = (p.read_only ? "Read-only access" : Object.keys(labels)
           .map((k) => labels[k] + (p[k] ? " enabled" : " off"))
-          .join(" · ");
+          .join(" · ")) + (p.expires_at ? " · Expires " + new Date(p.expires_at * 1000).toLocaleString() : "");
       for (const el of all("[data-access]"))
         el.textContent = p[el.dataset.access]
           ? ""
@@ -53,7 +58,7 @@
       notify(e.message);
     }
   }
-  if (["remote", "files", "settings"].includes(page)) {
+  if (["remote", "files", "settings", "window"].includes(page)) {
     permissions();
     window.addEventListener("nexus-reconnected", permissions);
   }
@@ -318,8 +323,7 @@
     window.addEventListener("nexus-reconnected", () => outputs());
   }
   if (page === "files") {
-    const upload = $("#upload"),
-      outbox = $("#outbox"),
+    const outbox = $("#outbox"),
       progress = $("#progress"),
       message = $("#transferStatus");
     let history = read("transfers", []);
@@ -346,7 +350,6 @@
       store("transfers", []);
       log();
     };
-    let transferring = false;
     function transfer(file, up, index, total) {
       return new Promise((resolve, reject) => {
         const x = new XMLHttpRequest();
@@ -370,7 +373,10 @@
         x.onerror = x.ontimeout = () => reject(Error("Transfer interrupted"));
         x.onload = () => {
           if (x.status < 200 || x.status >= 300) {
-            let msg = "Transfer failed";
+            if (x.status === 401) location.replace("/pair");
+            let msg = x.status === 403 ? "Check file sharing permission on the PC."
+              : x.status === 404 ? "File unavailable. Refresh the Outbox."
+              : x.status === 413 ? "Choose a file up to 50 MiB." : "Transfer failed";
             if (up) {
               try {
                 msg = JSON.parse(x.responseText).error || msg;
@@ -392,48 +398,7 @@
         x.send(up ? file : null);
       });
     }
-    async function queue(files, up) {
-      if (transferring) return notify("A transfer is in progress.");
-      transferring = true;
-      progress.hidden = false;
-      let ok = 0,
-        errors = [];
-      try {
-        for (const [i, file] of files.entries()) {
-          try {
-            if (file.size > 52428800 || (!file.size && up))
-              throw Error("Choose a nonempty file up to 50 MB");
-            await transfer(file, up, i + 1, files.length);
-            log(file.name, up ? "Sent" : "Received");
-            ok++;
-          } catch (e) {
-            errors.push(e.message);
-            log(file.name, e.message);
-          }
-        }
-        message.textContent =
-          ok + " of " + files.length + " transferred. " + (errors[0] || "");
-        if (up && !errors.length) upload.reset();
-      } finally {
-        transferring = false;
-        progress.hidden = true;
-      }
-    }
-    upload.onsubmit = (e) => {
-      e.preventDefault();
-      queue([...upload.querySelector("input").files], true);
-    };
-    const drop = $("#dropzone");
-    drop.ondragover = (e) => {
-      e.preventDefault();
-      drop.classList.add("over");
-    };
-    drop.ondragleave = () => drop.classList.remove("over");
-    drop.ondrop = (e) => {
-      e.preventDefault();
-      drop.ondragleave();
-      upload.querySelector("input").files = e.dataTransfer.files;
-    };
+    const download = setupUploads(transfer, log);
     async function refresh() {
       outbox.textContent = "Checking Outbox…";
       try {
@@ -443,8 +408,8 @@
           : "Add files to the PC Outbox and refresh.";
         for (const f of files) {
           const b = document.createElement("button");
-          b.textContent = f.name + " · " + Math.ceil(f.size / 1024) + " KB ↓";
-          b.onclick = () => queue([f], false);
+          b.textContent = f.name + " · " + fileSize(f.size) + " ↓";
+          b.onclick = () => download(f);
           outbox.append(b);
         }
       } catch (e) {
@@ -453,39 +418,12 @@
     }
     $("#reloadFiles").onclick = refresh;
     window.addEventListener("nexus-reconnected", refresh);
-    const clip = $("#clip");
-    async function clipboard(action) {
-      try {
-        if (action === "copy") {
-          await navigator.clipboard.writeText(clip.value);
-          return notify("Copied here");
-        }
-        const result = await send(
-          "clipboard",
-          new URLSearchParams({
-            action,
-            text: action === "write" ? clip.value : "",
-          }),
-        );
-        if (action === "read") {
-          if (document.body.dataset.page === "files" && !document.hidden)
-            clip.value = result.text;
-        } else notify("PC clipboard updated");
-      } catch (e) {
-        notify(e.message);
-      }
-    }
-    $("#readClip").onclick = () => clipboard("read");
-    $("#pushClip").onclick = () => clipboard("write");
-    $("#copyClip").onclick = () => clipboard("copy");
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) clip.value = "";
-    });
+    setupClipboard(send);
     refresh();
   }
   if (page === "spaces") loadAppCatalog(setupWorkspaces);
   function setupWorkspaces(catalog, limited) {
-    const { select, nameOf } = workspacePicker(catalog, limited);
+    const { select, nameOf, ordered } = workspacePicker(catalog, limited);
     const colors = {
       Violet: "#c1a4ff",
       Orange: "#ffb567",
@@ -526,6 +464,8 @@
     }
     async function run(s) {
       if (active) return notify("A workspace is already starting.");
+      if (!limited && s.apps.some(id => !installed.has(id)))
+        return notify("Edit this workspace to replace missing apps before launching.");
       const state = (active = { cancel: false });
       const errors = [];
       $("#cancelRun").hidden = false;
@@ -599,13 +539,9 @@
       e.preventDefault();
       const [raw, icon, color] = fields.map((id) => $("#" + id).value);
       const name = raw.trim();
-      const selected = all("#createSpace input:checked").map((b) => b.value);
-      // Preserve the original launch order when editing an older workspace.
-      const previous = spaces[editing]?.apps || [];
-      const apps = [
-        ...previous.filter((id) => selected.includes(id)),
-        ...selected.filter((id) => !previous.includes(id)),
-      ];
+      const apps = ordered();
+      if (!limited && apps.some(id => !installed.has(id)))
+        return notify("Remove missing apps before saving.");
       if (!name || !apps.length || apps.length > 6)
         return notify("Enter a name and select 1–6 apps.");
       if (
@@ -627,5 +563,11 @@
       $("#savedSpaces").scrollIntoView();
     };
     render();
+    const draft = takeWorkspaceDraft();
+    if (draft.length) {
+      select(draft);
+      form.scrollIntoView({ block: "start" });
+      $("#spaceName").focus({ preventScroll: true });
+    }
   }
 })();

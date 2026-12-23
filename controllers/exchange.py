@@ -22,13 +22,16 @@ def folder(name):
 
 
 def valid(name):
-    return (0 < len(name) <= 140 and name.isprintable() and not name.startswith((".", " "))
+    return (isinstance(name, str) and 0 < len(name) <= 140 and name.isprintable() and not name.startswith((".", " "))
             and not os.path.isreserved(name) and not any(c in name for c in "/\\:")
             and Path(name).suffix.lower() in TYPES)
 
 
 def available(p):
-    return valid(p.name) and not p.is_symlink() and p.is_file() and p.stat().st_size <= LIMIT
+    if not valid(p.name) or p.is_symlink() or not p.is_file():
+        return False
+    info = p.stat()
+    return info.st_nlink == 1 and 0 < info.st_size <= LIMIT
 
 
 def listing():
@@ -39,8 +42,8 @@ def listing():
 def receive(name, stream, size):
     if not valid(name):
         raise ValueError("Choose a supported file with a valid Windows filename.")
-    if not size or size > LIMIT:
-        raise ValueError("Use a nonempty file up to 50 MB.")
+    if type(size) is not int or not 0 < size <= LIMIT:
+        raise ValueError("Use a nonempty file up to 50 MiB.")
     with lock:
         inbox = folder("Inbox")
         used = sum(p.stat().st_size for p in inbox.iterdir() if not p.is_symlink() and p.is_file())
@@ -52,7 +55,15 @@ def receive(name, stream, size):
         temp = tempfile.NamedTemporaryFile(dir=inbox, delete=False, suffix=".part")
         try:
             with temp:
-                shutil.copyfileobj(stream, temp, 65536)
+                remaining = size
+                while remaining:
+                    block = stream.read(min(65536, remaining))
+                    if not block:
+                        raise ValueError("Incomplete upload.")
+                    temp.write(block)
+                    remaining -= len(block)
+                if stream.read(1):
+                    raise ValueError("Upload exceeded the declared size.")
                 if temp.tell() != size:
                     raise ValueError("Incomplete upload.")
             # On Windows rename refuses to replace an existing destination.

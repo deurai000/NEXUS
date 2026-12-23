@@ -3,9 +3,9 @@ import secrets
 from urllib.parse import unquote
 
 import pywintypes
-from flask import Blueprint, abort, jsonify, request, send_file
+from flask import g, Blueprint, abort, jsonify, request, send_file
 
-from . import exchange, remote, sharing
+from . import auth, exchange, remote, sharing
 from .applications import launch_application, listed
 
 
@@ -33,11 +33,15 @@ def create_tools(authenticated, csrf_token):
 
     @tools.get("/permissions")
     def permissions():
-        return jsonify({key: os.environ.get("NEXUS_" + key.upper()) == "1"
-                        for key in ("input", "files", "clipboard")})
+        device = getattr(g, "device", {})
+        flags = {key: auth.permits(device, key) and os.environ.get("NEXUS_" + key.upper()) == "1"
+                 for key in ("input", "files", "clipboard", "power", "projection")}
+        return jsonify(**flags, read_only=device.get("policy") == "", expires_at=device.get("expires_at"))
 
     @tools.post("/clipboard")
     def clipboard():
+        # URL encoding can expand a non-ASCII character into nine bytes.
+        request.max_content_length = 24 * 1024
         return jsonify(text=sharing.exchange_text(request.form.get("action"), request.form.get("text", "")))
 
     @tools.route("/outputs", methods=["GET","POST"])
@@ -59,7 +63,12 @@ def create_tools(authenticated, csrf_token):
         if request.method == "GET":
             return jsonify(files=exchange.listing())
         request.max_content_length = exchange.LIMIT
-        name = unquote(request.headers.get("X-File-Name", ""))
+        if request.content_length and request.content_length > exchange.LIMIT:
+            return jsonify(error="Choose a file up to 50 MiB."), 413
+        try:
+            name = unquote(request.headers.get("X-File-Name", ""), errors="strict")
+        except UnicodeDecodeError:
+            return jsonify(error="Invalid filename encoding."), 400
         exchange.receive(name, request.stream, request.content_length)
         return jsonify(message="Saved to the PC Inbox"), 201
 

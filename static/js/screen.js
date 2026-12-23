@@ -11,6 +11,122 @@
     display = "",
     deadline = 0,
     control = false;
+  const video = $("#liveVideo"), viewer = $("#screen .viewer");
+  let peer, watchdog, expiry, level = 1, stable = 0;
+  function settings() {
+    const selected = $("#quality").value;
+    const auto = selected === "auto";
+    return {
+      quality: auto ? ["data", "balanced", "detail"][level] : selected,
+      fps: Math.min(Number($("#fps").value), auto ? [5, 10, 15][level] : 15),
+    };
+  }
+  function adapt(slow) {
+    if (slow) {
+      level = Math.max(0, level - 1);
+      stable = 0;
+    } else if (++stable >= 5) {
+      level = Math.min(2, level + 1);
+      stable = 0;
+    }
+  }
+  function fit() {
+    const target = video.hidden ? image : video;
+    const aspect = video.hidden ? image.naturalWidth / image.naturalHeight
+                                : video.videoWidth / video.videoHeight;
+    if (aspect) target.style.width =
+      Math.min(viewer.clientWidth, viewer.clientHeight * aspect) * Number($("#zoom").value) + "px";
+  }
+  new ResizeObserver(fit).observe(viewer);
+  image.onload = video.onresize = $("#zoom").onchange = fit;
+  function status(label) {
+    const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    state.textContent = label + " · " + display + " · " + Math.floor(left / 60)
+      + ":" + String(left % 60).padStart(2, "0");
+  }
+  function closeVideo() {
+    clearTimeout(watchdog);
+    peer?.close();
+    peer = null;
+    video.hidden = true;
+    video.srcObject = null;
+  }
+  async function stream(id) {
+    if (!window.RTCPeerConnection) return frame(id);
+    let pc = peer, last, stalled = 0, switching = false;
+    const current = () => id === generation && !switching && pc === peer;
+    async function fallback() {
+      if (!current()) return;
+      switching = true;
+      closeVideo();
+      state.textContent = "Switching to images…";
+      try {
+        await api("screen/fallback", {key: token});
+        frame(id);
+      } catch (error) {
+        if (id === generation) clear(error.message);
+      }
+    }
+    async function tune() {
+      if (!current()) return;
+      try {
+        const stats = await pc.getStats();
+        if (!current()) return;
+        stats.forEach((report) => {
+          if (report.type !== "inbound-rtp") return;
+          if (last) {
+            stalled = report.framesDecoded === last.framesDecoded ? stalled + 1 : 0;
+            adapt(report.packetsLost > last.packetsLost + 1 ||
+              report.framesDropped > last.framesDropped + 1 || stalled > 0);
+          }
+          last = report;
+        });
+        if (stalled >= 2) return fallback();
+        await api("screen/tune", {key: token, ...settings()});
+        if (!current()) return;
+        status("Live");
+        watchdog = setTimeout(tune, 2000);
+      } catch {
+        fallback();
+      }
+    }
+    try {
+      pc = peer = new RTCPeerConnection({iceServers: []});
+      pc.addTransceiver("video", {direction: "recvonly"});
+      pc.ontrack = ({track}) => {
+        if (!current()) return;
+        video.onplaying = () => {
+          if (!current() || !video.hidden) return;
+          clearTimeout(watchdog);
+          $("#placeholder").hidden = true;
+          video.hidden = false;
+          $("#saveFrame").disabled = $("#expandView").disabled = false;
+          fit();
+          tune();
+        };
+        video.srcObject = new MediaStream([track]);
+        video.play().catch(fallback);
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "failed") fallback();
+      };
+      watchdog = setTimeout(fallback, 8500);
+      await pc.setLocalDescription(await pc.createOffer());
+      if (pc.iceGatheringState !== "complete") {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 1400);
+          pc.onicegatheringstatechange = () => {
+            if (pc.iceGatheringState === "complete") resolve();
+          };
+        });
+      }
+      if (!current()) return;
+      const answer = await api("screen/offer", {key: token, sdp: pc.localDescription.sdp});
+      if (current()) await pc.setRemoteDescription(answer);
+    } catch {
+      fallback();
+    }
+  }
   const form = (fields) =>
     new URLSearchParams({
       ...fields,
@@ -18,11 +134,20 @@
     });
   function expand(value) {
     document.body.classList.toggle("viewing", value);
+    if (value) {
+      document.documentElement.requestFullscreen?.()
+        .then(() => window.screen.orientation?.lock?.("landscape"))
+        .catch(() => {});
+    } else if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
     $("#expandView").textContent = value ? "Exit" : "Expand";
   }
   function clear(message) {
     ++generation;
     clearTimeout(timer);
+    clearTimeout(expiry);
+    closeVideo();
     token = "";
     mode.value = "";
     mode.disabled = true;
@@ -63,7 +188,7 @@
     try {
       const r = await fetch("/api/screen/frame", {
         method: "POST",
-        body: form({ key: token, quality: $("#quality").value }),
+        body: form({ key: token, quality: settings().quality }),
         cache: "no-store",
         signal: AbortSignal.timeout(7000),
       });
@@ -80,23 +205,15 @@
         $("#placeholder").hidden = true;
         image.hidden = false;
         $("#saveFrame").disabled = $("#expandView").disabled = false;
-        const remaining = Math.max(
-          0,
-          Math.ceil((deadline - Date.now()) / 1000),
-        );
-        state.textContent =
-          "Live · " +
-          display +
-          " · " +
-          Math.floor(remaining / 60) +
-          ":" +
-          String(remaining % 60).padStart(2, "0");
+        status("Images");
+        adapt(performance.now() - begin > 230);
+        fit();
       }
       timer = setTimeout(
         () => frame(id),
         Math.max(
           0,
-          1000 / Number($("#fps").value) - (performance.now() - begin),
+          1000 / Math.min(10, settings().fps) - (performance.now() - begin),
         ),
       );
     } catch (e) {
@@ -123,7 +240,10 @@
       $("#liveHint").textContent = control
         ? "Choose a pointer mode, then tap the image. Text goes to the focused PC window."
         : "View only. Enable mouse and keyboard on the PC before starting the server for interactive control.";
-      frame(id);
+      expiry = setTimeout(disconnect, data.remaining * 1000);
+      level = 1;
+      stable = 0;
+      stream(id);
     } catch (e) {
       if (id === generation) clear(e.message);
     }
@@ -131,9 +251,9 @@
   mode.onchange = () => {
     $("#liveType").hidden = !control || !mode.value;
   };
-  image.onclick = async (e) => {
+  video.onclick = image.onclick = async (e) => {
     if (!mode.value || !control || !token) return;
-    const b = image.getBoundingClientRect();
+    const b = e.currentTarget.getBoundingClientRect();
     try {
       await api("screen/pointer", {
         key: token,
@@ -148,12 +268,7 @@
   async function key(action, text = "") {
     if (!token || !control || !mode.value) return;
     try {
-      const r = await fetch("/api/tools/input", {
-        method: "POST",
-        headers: { "X-CSRF-Token": $("[name=csrf-token]").content },
-        body: new URLSearchParams({ action, text }),
-      });
-      if (!r.ok) throw Error("Cannot send input. Check desktop permissions.");
+      await api("screen/keyboard", {key: token, kind: action, text});
       $("#liveText").value = "";
     } catch (e) {
       notify(e.message);
@@ -166,9 +281,17 @@
   $("#liveEnter").onclick = () => key("enter");
   stop.onclick = disconnect;
   $("#saveFrame").onclick = () => {
-    if (!url) return;
+    let src = url;
+    if (!video.hidden) {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      src = canvas.toDataURL("image/jpeg");
+    }
+    if (!src) return;
     const a = document.createElement("a");
-    a.href = url;
+    a.href = src;
     a.download = "NEXUS-" + Date.now() + ".jpg";
     a.click();
   };
@@ -183,5 +306,9 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) disconnect();
   });
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) expand(false);
+  });
+  window.addEventListener("nexus-disconnected", disconnect);
   window.addEventListener("pagehide", disconnect);
 })();

@@ -8,7 +8,13 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 | :---: | :---: | :---: |
 | ![NEXUS navigation menu on a phone](docs/home.png) | ![Touchpad, speed control and keyboard shortcuts](docs/remote.png) | ![CPU, GPU and memory graphs](docs/stats.png) |
 
-*Mobile screenshots from the v4.2.0 interface. Connection state, permissions, and performance readings are simulated.*
+*Mobile screenshots from an earlier build. Connection state, permissions, and performance readings are simulated.*
+
+## Live Desktop
+
+On Windows, open **Overview → Share Screen**, choose a paired device and monitor, then approve the ten-minute session. On that device, open **Live Desktop → Connect**. Use **Expand** and rotate the device for landscape. Zoom in and scroll to inspect details. Choose a pointer mode to click or send text to the focused window if Remote input is enabled and permitted.
+
+Video uses a direct WebRTC connection without audio. If UDP is unavailable, NEXUS requests individual images over the paired HTTPS connection. Automatic quality adjusts resolution and frame rate. Screenshots save locally on the viewer. Stop sharing on either device or from the Windows tray. To change monitors, stop and approve a new session.
 
 ## What you can do
 
@@ -21,6 +27,67 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 | Manage a desk setup | Switch audio output, control playback, adjust supported displays, and snap the active window. |
 | Move files and text | Upload to **Inbox**, download from **Outbox**, or share clipboard text after enabling the relevant permission on Windows. |
 | Finish a session | Lock, sleep, restart, or shut down the PC from **PC Controls**. |
+
+## Windows control center
+
+Start or stop the server from any tab or right-click the NEXUS tray icon. Hover over the icon to check server status. Closing the window keeps NEXUS running when the tray is available. Choose **Quit NEXUS** to exit.
+
+- **Overview** handles pairing, screen sharing and transfer folders.
+- **Permissions** controls access for all paired devices. Stop the server before changing permissions.
+- **Devices** lists authorized devices and their last activity. Select **Refresh** to update the list. Select a device and confirm **Revoke access** to require pairing again.
+- **Activity** shows recent server messages. Clearing the view leaves the server running.
+
+## Desktop settings
+
+Open **Settings** to configure DuckDNS HTTPS, Windows sign-in, automatic server startup, connection mode, the first network retry delay, light or dark appearance and the number of lines kept in Activity. Activity messages stay in memory. Windows sign-in is a separate Windows setting.
+
+In **Permissions**, enable **Remember permissions on restart** only if you want the selected controls available to all paired devices on future launches. Turning this off removes saved grants immediately and keeps the current choices until you quit.
+
+NEXUS saves preferences locally in `data/preferences.json`. DuckDNS credentials stay separate. If preferences are unreadable or invalid, NEXUS shows Settings, disables remote permissions and skips automatic server startup. Check Activity, correct the file or change a preference to save fresh settings.
+
+## Pair and manage devices
+
+Choose **Pair New Device** in Overview. Scan the QR code within two minutes, enter a recognizable name on the phone and approve the matching request on Windows. Each QR code works once. The phone must finish pairing within three minutes of submitting the request.
+
+**Devices** refreshes automatically while open. **Active now** means an authenticated request arrived in the last 36 seconds. A sleeping phone can remain authorized without showing as active. Revoking a device blocks its next authenticated request. To reconnect, pair again with a new code.
+
+### Device permissions
+
+Choose **Read-only** on the Windows pairing prompt to allow status viewing without control. For an existing device, open **Devices → Edit access** and select individual permissions or shorten its remaining access. Time limits never extend the current expiry. Revocation and access changes apply on the next request. A command already executing may finish.
+
+Existing pairings retain their access after upgrading. Unless you select Read-only, new pairings start with the existing PC-wide controls. Device permissions can restrict those controls further. Read-only devices may still see application names, playback information and system status. They cannot download files, read the clipboard, view the screen or control the PC.
+
+**Activity → Security history** shows the latest 100 of up to 500 local events. Records contain a time, operation, optional device number and result code. Repeated errors are sampled. The log is stored in the local database and can be changed by someone with access to that database. Pairing requests, app launches, workspace launches, power actions and removal requests have per-address limits. Wait a minute after a rate limit.
+
+The installer protects the session key using Windows user credentials. On first start it migrates a matching legacy key after verifying the protected copy. Keep the same Windows account and PC. For source installs, compare your existing local configuration with `config.example.py` to adopt protected storage.
+
+
+- **On your phone**, open Settings → View this device to review or remove your own authorization. Use **Devices** on Windows to revoke another phone or tablet.
+- **On Windows**, enable **Control mouse, keyboard and windows** before starting the server to use window commands. File sharing and clipboard access remain separate choices.
+- NEXUS pauses remote input during Windows approval prompts for pairing, screen sharing, device revocation and application removal. Complete the prompt using your PC, then retry the command.
+- After upgrading, reload any open controller pages once to refresh the browser session. Paired devices keep their existing authorization.
+
+## Share files and clipboard text
+
+Stop the server in NEXUS Control and enable file sharing, clipboard access or both. Restart the server and open **Files** on the paired device.
+
+- **Send to PC** lets you review filenames and sizes before uploading to Inbox. Each supported file must be nonempty and at most 50 MiB. Existing files are never overwritten. Stop a batch after the current file or retry the remaining files without resending successful uploads.
+- **From PC** lists supported files you place in Outbox. On Windows, choose **Open Inbox and Outbox folder**. Move files out of Outbox when you no longer want them shared.
+- **Shared clipboard** exchanges text only on request. **Clear text** clears the page, leaving both system clipboards alone. Hiding the page or losing the connection also clears the text field.
+
+The last 30 transfer results, including filenames, are stored in this browser. Use **Clear** under Transfer history to remove them.
+
+## Power and displays
+
+In NEXUS Control on Windows, stop the server and enable **PC power controls** or **Display projection** before restarting the server. Both are off by default. The switches apply to all paired devices until you quit NEXUS unless you opt to remember permissions.
+
+Use **PC Controls** to lock, sleep, restart or shut down. Save your work first. In **Displays**, check the active screens and adjust brightness on supported monitors. Confirm projection changes on the phone. Connect another monitor before choosing **Second only**. Use **Windows** to snap, move or minimize the focused window, and **Media** to change audio output.
+
+## Manage applications
+
+Open **Applications** to search installed Windows apps and web shortcuts. **Refresh** rescans Windows. Use **Edit favorites** to pin up to eight items in this browser.
+
+Choose **New workspace**, tap up to six apps in launch order, then select **Continue**. Name and save the group in **Workspaces**. Tap a saved group to launch it. If an app is missing, edit the group to remove or replace it.
 
 ## Use the touchpad
 
@@ -52,22 +119,57 @@ Open **Media** to play or pause, skip tracks, stop playback, adjust volume, mute
 
 ## Connect your first device
 
-Use a trusted local network. Both devices need to reach each other. The standard setup uses DuckDNS and Caddy for HTTPS and requires internet access for DNS and certificate setup.
+Both devices need to reach each other. For a phone browser without a local certificate, the DuckDNS setup below requires internet access for DNS and certificate setup. See [Connection modes](#connection-modes) for alternatives.
 
-1. On Windows x64, open the [v4.2.0 release](https://github.com/deurai000/NEXUS/releases/tag/v4.2.0). The bundled installer includes Python and is **unsigned**. Review the source installation option below if you prefer to build your own environment.
-2. Open **NEXUS** from Start. Choose **Configure DuckDNS HTTPS** and supply your own DuckDNS hostname and token.
+1. On Windows x64, check [Releases](https://github.com/deurai000/NEXUS/releases) for a NEXUS setup executable. Installers include Python and are **unsigned**. If a release only contains source files, follow [Run from source](#run-from-source).
+2. Open **NEXUS** from Start. Choose **Settings → Configure DuckDNS HTTPS** and supply your own DuckDNS hostname and token.
 3. When **Server Online** appears, select **Pair New Device**. Scan the QR code within two minutes and name your device in the browser.
 4. Check the request on the PC. Approve only the device you just paired. Open the navigation menu on your phone to choose a control.
 
 Closing the desktop window leaves NEXUS in the system tray. Use **Quit NEXUS** to exit. Starting the server at Windows sign-in is optional.
+
+## Connection modes
+
+Stop the server, open **Settings → Connection** on Windows, choose a mode and restart. Use the new pairing QR code if the hostname changes. NEXUS keeps each hostname's browser authorization separate.
+
+| Mode | When to use it |
+| --- | --- |
+| Automatic | Keeps the previous setup. Uses DuckDNS when configured or `nexus.local` otherwise. |
+| Local discovery | For multiple PCs on one trusted LAN. Each PC advertises a name derived from its Windows computer name. Choose distinct computer names. The browser must resolve local names and trust each PC's Caddy root. |
+| Tailscale | For private access on a tailnet. Requires Tailscale on Windows and the controller device. NEXUS listens only on the PC's Tailscale IPv4 address in this mode. |
+
+For Tailscale, connect both devices, enable MagicDNS and HTTPS certificates, then allow access to the PC on TCP port 8443 in your tailnet policy. The standard Windows installation is detected under Program Files. [Tailscale HTTPS](https://tailscale.com/kb/1153/enabling-https) publishes the device hostname in public certificate logs. [Caddy obtains the certificate from Tailscale](https://tailscale.com/kb/1190/caddy-certificates). NEXUS does not enable Funnel or router port forwarding. Pairing, Windows approval and permissions still apply.
+
+Open **My PCs** on a paired controller to check the current PC's response time, save a dashboard address or open another PC. Nearby results require Local discovery on both PCs and multicast DNS on the LAN. Verify the displayed address on the target PC before pairing. Saved links are local to this browser and site. Removing a link does not revoke authorization.
+
+## HTTPS and local networking
+
+Use the hostname in the pairing QR code. Each mode listens on port 8443 on its selected IPv4 address. The Flask backend stays on `127.0.0.1:5000`. Keep router port forwarding disabled. NEXUS does not change router settings.
+
+- **DuckDNS** requires the hostname to resolve only to the selected PC address. If startup fails, check for stale A or AAAA records, router DNS filtering and the PC clock.
+- **Automatic without DuckDNS** uses `https://nexus.local:8443/` and local discovery on the selected interface. It requires a device that already trusts this PC's Caddy certificate authority. Direct IP URLs are no longer offered. Setup does not add a trusted root. If the browser shows a certificate warning, stop and use the DuckDNS setup above.
+- **Server Online** means the PC verified the certificate chain and hostname at startup. Each phone or tablet must also trust the certificate. A private address alone does not establish that a network is safe.
+
+## Upgrade or uninstall on Windows
+
+- **Upgrade** by choosing **Quit NEXUS** in the system tray, then running the new setup executable. Setup checks the bundled runtime before replacing an existing installation. Use the same Windows account. No separate Python installation is required.
+- **Uninstall** from **Windows Settings → Apps → Installed apps → NEXUS**. Setup removes the bundled program, Start menu shortcut and matching Windows sign-in entry. Older releases need an upgrade to v3.3.0 or later to add this option.
+- **Data stays on this PC** in `%LOCALAPPDATA%\Programs\NEXUS\data`. Reinstalling reuses preferences, remembered permissions, authorized devices, DuckDNS credentials and transfer folders. Before giving away a PC, revoke devices and remove private data separately. Extra files outside this folder may be retained in a sibling `NEXUS.previous-*` directory.
+- **Verify a build** with `NEXUS-Setup-5.0.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+
+## Release integrity
+
+**v5.0.0 is unsigned.** Compare the installer SHA-256 with its GitHub release digest and check the source tag. A matching checksum alone cannot establish the identity of the publisher.
+
+For future signed builds, maintainers can use `Sign-Release.ps1` with the installer, certificate thumbprint and timestamp server. It requires a code-signing certificate in the current Windows user store. Run `Verify-Update.ps1` with the installer, independently obtained expected SHA-256 and trusted publisher certificate thumbprint. It checks the checksum, Windows signature, timestamp, publisher and product version without running the installer. It rejects unsigned releases including this one. Successful publisher signing and verification remain pending.
 
 ## Security and privacy
 
 Treat a paired device as a remote control for your signed-in Windows session. Someone using it could interact with open applications and interrupt work.
 
 - **Keep access local.** Leave router port forwarding disabled. DuckDNS publishes the PC's local IP address in DNS. Never proceed through a certificate warning.
-- **Protect pairing details.** Keep QR codes, tokens, and the local `data/` directory private. Review paired devices in **Settings** and revoke access for lost or unused devices.
-- **Limit permissions.** Stop the server before changing remote input, file transfer, or clipboard permissions. Enable only what you need, then restart the server. These permissions apply to all paired devices and reset when NEXUS quits.
+- **Protect pairing details.** Keep QR codes, tokens, and the local `data/` directory private. Review paired devices in **Devices** and revoke access for lost or unused devices.
+- **Limit permissions.** Stop the server before changing remote input, file transfer, or clipboard permissions. Enable only what you need, then restart the server. These permissions apply to all paired devices and reset when NEXUS quits unless you opt to remember them.
 - **Review removal requests on Windows.** App removal requires local approval within 90 seconds. Remote input pauses during review. Decline unexpected requests. Uninstalling may remove app data or affect other apps in the same package.
 - **Weather is optional.** Choosing a city enables weather requests to [Open-Meteo](https://open-meteo.com/).
 
@@ -112,6 +214,17 @@ The mobile browser connects over HTTPS to Caddy. Caddy forwards requests to Wait
 | [Controllers](controllers/) | Pairing, device authorization, and Windows integrations |
 | [Templates](templates/) and [static assets](static/) | Browser interface, touch gestures, and charts |
 | [Tests](tests/) | Pairing, permission checks, file transfers, and controller behavior |
+
+## v4.3.0 verification
+
+Automated checks cover connection selection, discovery, authorization and private routing. Simulated PCs discovered one another on loopback. Chrome checks used simulated responses. Real LAN changes, phone and tablet pairing, live DuckDNS issuance and end-to-end Tailscale access still need hardware testing.
+
+## v4.2.0 stability baseline
+
+- **Connection recovery** runs automatically. Choose **Retry now** on the phone or in NEXUS Control to check again sooner. On Windows, **Stop Server** cancels a scheduled restart.
+- **Applications** retries a failed list read when connectivity returns. It does not replay launch commands. Repeated taps on the same app within 750 milliseconds count as one launch.
+- **Regression checks** use `python -m unittest discover -s tests` and `node --test tests/*.test.js` in a disposable Windows checkout with the project dependencies and example configuration. Installer verification uses temporary folders and registry entries.
+- **Known limits** include an unsigned installer and browser checks using simulated devices. Real phone and tablet checks, live DuckDNS certificate issuance and a clean Windows installation are still pending. For a device check, pair over HTTPS, launch an app, disconnect and restore Wi-Fi, then verify that the app does not launch twice and the controller reconnects. Confirm touch input and file sharing only with the relevant Windows permissions enabled.
 
 ## Troubleshooting
 

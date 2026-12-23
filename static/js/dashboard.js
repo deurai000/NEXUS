@@ -178,7 +178,7 @@ async function screens() {
         info = document.createElement("div"),
         sub = document.createElement("small");
       card.className = "screen";
-      sub.textContent = d.primary ? "Primary" : "Display " + d.id;
+      sub.textContent = "Display " + d.id + (d.primary ? " · Primary" : "");
       info.append(d.width + " × " + d.height, sub);
       card.append(symbol("monitor"), info);
       list.append(card);
@@ -191,7 +191,12 @@ async function screens() {
     const data = await api("brightness");
     lights.replaceChildren();
     for (const m of data.monitors) {
-      if (m.brightness == null) continue;
+      if (!Number.isFinite(m.brightness)) {
+        const note = document.createElement("small");
+        note.textContent = m.name + " · Brightness unsupported";
+        lights.append(note);
+        continue;
+      }
       const row = document.createElement("div"),
         input = document.createElement("input");
       row.className = "slider";
@@ -200,7 +205,7 @@ async function screens() {
       input.max = 100;
       input.setAttribute("aria-label", "Brightness for " + m.name);
       row.append(symbol("sun"), input, document.createElement("output"));
-      if (data.monitors.length > 1) {
+      if (m.name) {
         const name = document.createElement("small");
         name.textContent = m.name;
         lights.append(name);
@@ -208,6 +213,7 @@ async function screens() {
       lights.append(row);
       paint(input, m.brightness);
       input.oninput = () => paint(input, input.value);
+      input.onpointercancel = () => paint(input, m.brightness);
       input.onchange = async () => {
         input.disabled = true;
         try {
@@ -237,35 +243,14 @@ async function command(path, fields) {
   try {
     const data = await api(path, fields);
     notify(data.message);
-    if (path === "displays/control") setTimeout(screens, 1800);
   } catch (e) {
     notify(e.message);
   }
 }
 for (const b of all("[data-window]"))
   b.onclick = () => command("windows/control", { action: b.dataset.window });
-for (const b of all("[data-mode]"))
-  b.onclick = () => command("displays/control", { mode: b.dataset.mode });
-for (const b of all("[data-power]"))
-  b.onclick = () => {
-    const action = b.dataset.power;
-    $("#warning").textContent =
-      b.textContent.trim() +
-      " on " +
-      $("#host").textContent +
-      "? " +
-      (["restart", "shutdown"].includes(action)
-        ? "Save your work first. Unsaved changes may be lost."
-        : "Your remote connection may be interrupted.");
-    $("#approve").textContent = b.textContent;
-    $("#approve").onclick = () => {
-      dialog.close();
-      command("power", { action, confirm: action });
-    };
-    $("#title").textContent = "Confirm action";
-    $("#confirm").hidden = false;
-    dialog.showModal();
-  };
+if (page === "screens" || page === "power") setupPCControls();
+let connectionGeneration = 0;
 let timer,
   pending = false,
   pollAgain = false,
@@ -301,10 +286,13 @@ async function poll() {
     return;
   }
   pending = true;
+  const generation = connectionGeneration;
+  $("#offline").disabled = true;
+  $("#offline").textContent = "Checking…";
   try {
     if (page === "stats") await system();
     else await api("connection");
-    if (navigator.onLine === false) throw Error("Offline");
+    if (generation !== connectionGeneration || navigator.onLine === false) throw Error("Offline");
     failures = 0;
     setConnection(true);
     if (page === "audio") await readAudio();
@@ -313,6 +301,8 @@ async function poll() {
     setConnection(false);
   } finally {
     pending = false;
+    $("#offline").disabled = false;
+    $("#offline").textContent = "Retry now";
     const delay = disconnected
       ? Math.min(1000 * 2 ** Math.min(failures, 4), 15000)
       : interval;
@@ -320,7 +310,11 @@ async function poll() {
     pollAgain = false;
   }
 }
-window.addEventListener("offline", () => setConnection(false));
+$("#offline").onclick = poll;
+window.addEventListener("offline", () => {
+  connectionGeneration++;
+  setConnection(false);
+});
 window.addEventListener("online", poll);
 document.addEventListener("visibilitychange", poll);
 window.addEventListener("pageshow", poll);

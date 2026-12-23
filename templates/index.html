@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/static/css/pages.css">
 {% if page in ['allapps','spaces'] %}<link rel="stylesheet" href="/static/css/applications.css">{% endif %}
 {% if page == 'presentation' %}<link rel="stylesheet" href="/static/css/presentation.css">{% endif %}
+{% if page == 'screen' %}<link rel="stylesheet" href="/static/css/screen.css">{% endif %}
 </head>
 <body data-page="{{page}}">
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/dashboard.svg#{{name}}"/></svg>{% endmacro %}
@@ -28,7 +29,7 @@
 </aside>
 <div id="shade" hidden></div>
 <main>
-<header>{{tool('menu','Navigation','id="menu" aria-controls="sidebar" aria-expanded="false"')}}<h1>{{pages[page][2]}}</h1><small id="offline" hidden>Reconnecting…</small></header>
+<header>{{tool('menu','Navigation','id="menu" aria-controls="sidebar" aria-expanded="false"')}}<h1>{{pages[page][2]}}</h1><button type="button" id="offline" hidden aria-label="Connection lost. Retry now">Retry now</button></header>
 {% if page == 'home' %}
 <div id="home">
   <time id="clock"></time>
@@ -69,6 +70,8 @@
   <div class="favorite-editor">
     <p id="catalogStatus" role="status">Finding apps on your PC…</p>
     <button type="button" id="uninstallMode" hidden aria-expanded="false" aria-controls="uninstallPanel">Uninstall…</button>
+    <button type="button" id="newWorkspace" hidden aria-pressed="false">New workspace</button>
+    <button type="button" id="continueWorkspace" hidden class="primary">Continue</button>
     <button type="button" id="editFavorites" hidden aria-pressed="false">Edit favorites</button>
   </div>
   <section id="uninstallPanel" hidden>
@@ -95,13 +98,39 @@
 {% endfor %}
 </div></div>
 {% elif page == 'screens' %}
-<div id="screens"><section id="displays">{{heading('monitor','Displays')}}<div id="screensList">Detecting displays…</div><div id="brightness"></div></section><p>Change Windows projection mode</p><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
+<div id="screens"><section id="displays">{{heading('monitor','Displays')}}<div id="screensList">Detecting displays…</div><div id="brightness"></div></section><p>Change Windows projection mode</p><small id="controlStatus" role="status">Checking permissions…</small><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button disabled data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
 {% elif page == 'window' %}
-<div id="window"><p>Apply to the foreground window on your PC</p><div class="actions">{% for id in ['snap_left','snap_right','maximize','minimize','restore','move_left','move_right','desktop'] %}<button data-window="{{id}}">{{id|replace('_',' ')|title}}</button>{% endfor %}</div></div>
+<div id="window"><p>Apply to the foreground window on your PC</p><small role="status" data-access="input">Checking permissions…</small><div class="actions">{% for id in ['snap_left','snap_right','maximize','minimize','restore','move_left','move_right','desktop'] %}<button disabled data-window="{{id}}">{{id|replace('_',' ')|title}}</button>{% endfor %}</div></div>
 {% elif page == 'power' %}
-<div><section id="power"><div class="powers">
+<div><section id="power"><p id="controlStatus" role="status">Checking permissions…</p><div class="powers">
 {% for id,ico,label in [('lock','lock','Lock PC'),('restart','rotate-cw','Restart'),('shutdown','power','Shut down'),('sleep','moon','Sleep')] %}
-<button data-power="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div></section>
+<button disabled data-power="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div></section>
+</div>
+{% elif page == 'screen' %}
+{% include 'screen.html' %}
+{% elif page == 'computers' %}
+<div id="computers">
+  <section>
+    {{heading('monitor','This PC')}}
+    <strong>{{host}}</strong><small id="pcOrigin"></small>
+    <p id="pcStatus" role="status">Checking connection…</p>
+    <button id="pcCheck">Check connection</button>
+  </section>
+  <section>
+    {{heading('monitor','Nearby PCs')}}
+    <p id="pcHint">Choose Local discovery on both PCs in Windows Settings.</p>
+    <div id="nearbyPCs"></div>
+  </section>
+  <section>
+    {{heading('layers','Saved PCs')}}
+    <div id="savedPCs"></div>
+    <form id="addPC">
+      <label>Name<input id="pcName" required maxlength="48" placeholder="Work PC"></label>
+      <label>Dashboard address<input type="url" id="pcUrl" required placeholder="https://my-pc.duckdns.org:8443" autocomplete="off"></label>
+      <button>Save PC</button>
+    </form>
+    <small>Links stay in this browser for this site. Check the address before opening. Pair separately on each PC. Removing a link keeps its authorization.</small>
+  </section>
 </div>
 {% elif page == 'settings' %}
 <div id="settings"><h2>Weather</h2>
@@ -109,23 +138,27 @@
 <button>Search</button><button type="button" id="forget">Clear location</button></form>
 <p id="place" role="status"></p><div id="results"></div>
 <small>City searches and weather requests go to <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Your selection is saved on this device.</small>
-<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p>Connected to {{host}} · NEXUS 4.2.0</p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
+<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset on exit unless you enable Remember permissions on restart.</small><p>Connected to {{host}} · NEXUS {{version}}</p><a href="/devices">View this device →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
 {% endif %}
 </div>
 {% endif %}
 </main>
 <span hidden id="host">{{host}}</span>
 <dialog aria-labelledby="title"><div class="top"><h2 id="title"></h2>{{tool('x','Close','id="close"')}}</div>
-<div id="confirm" hidden><p id="warning"></p><button id="approve">Confirm</button></div>
+<div id="confirm" hidden><p id="warning"></p><div class="row"><button id="cancelControl" autofocus>Cancel</button><button id="approve">Confirm</button></div></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
 {% if page == 'audio' %}<script src="/static/js/media.js"></script>{% endif %}
 {% if page == 'stats' %}<script src="/static/js/monitor.js"></script>{% endif %}
+{% if page in ['power','screens'] %}<script src="/static/js/pc-controls.js"></script>{% endif %}
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
 {% if page in ['allapps','spaces'] %}<script src="/static/js/applications.js"></script>{% endif %}
 {% if page == 'presentation' %}<script src="/static/js/presentation.js"></script>{% endif %}
-{% if page in ['remote','presentation','files','spaces','allapps','audio','settings'] %}
+{% if page == 'files' %}<script src="/static/js/files.js"></script>{% endif %}
+{% if page in ['remote','presentation','files','spaces','allapps','audio','window','settings'] %}
 <script src="/static/js/tools.js"></script>
 {% endif %}
 {% if page in ['home','settings'] %}<script src="/static/js/weather.js"></script>{% endif %}
+{% if page == 'computers' %}<script src="/static/js/computers.js"></script>{% endif %}
+{% if page == 'screen' %}<script src="/static/js/screen.js"></script>{% endif %}
 </body></html>

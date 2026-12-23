@@ -25,3 +25,15 @@ winrt-Windows.Foundation==4!10.0.28000.3231
 winrt-Windows.Foundation.Collections==4!10.0.28000.3231
 winrt-Windows.Media.Control==4!10.0.28000.3231
 winrt-Windows.Storage.Streams==4!10.0.28000.3231
+
+aioice==0.15.1
+aiortc==1.18.0
+av==19.1.0
+cryptography==51.0.1
+dnspython==2.9.2
+google-crc32c==1.9.1
+pyOpenSSL==26.5.1
+pyee==16.1.1
+pylibsrtp==1.2.0
+cffi==2.1.1
+pycparser==3.12
