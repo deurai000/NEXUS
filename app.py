@@ -146,6 +146,7 @@ def security_headers(response):
 
 PAGES = {
     "home": ("/", "house", "Home"),
+    "boards": ("/dashboards", "blocks", "Dashboards"),
     "allapps": ("/applications", "grid-2x2", "Applications"),
     "stats": ("/monitor", "monitor-activity", "System Monitor"),
     "remote": ("/remote", "touchpad", "Remote"),

@@ -1,0 +1,121 @@
+#boards {
+  --accent: #c3abff;
+  --tint: #9265ff;
+  --surface: #1e1939;
+}
+#boards[data-theme="Lagoon"] { --accent: #78eadc; --tint: #1cc4bc; --surface: #102f36; }
+#boards[data-theme="Amber"] { --accent: #ffd197; --tint: #ed9941; --surface: #34241c; }
+#boards[data-theme="Rose"] { --accent: #ffadd5; --tint: #ff69ab; --surface: #341a30; }
+#boards [hidden] { display: none !important; }
+#boards :is(.board-bar, #boardTabs, #boardCreate, #boardEditor, #boardFiles, .tile-controls) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#boardTabs { margin-right: auto; min-width: 0; }
+#boards :is(button, input, select, a) {
+  min-width: 44px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 9px 13px;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+#boards button:disabled { opacity: .45; }
+#boards button[aria-pressed="true"], #boards button.accent {
+  background: var(--accent);
+  border-color: transparent;
+  color: #10101d;
+  font-weight: 650;
+}
+#boards :focus-visible { outline-color: var(--accent); }
+#boards :is(#boardCreate, #boardEditor) {
+  background: #111524;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 16px;
+  align-items: end;
+  margin-block: 12px;
+}
+#boards label { margin: 0; display: grid; gap: 6px; flex: 1 1 160px; min-width: 0; color: var(--muted); }
+#boards #boardDelete { color: #ffadba; }
+#boards :is(p, small) { color: var(--muted); }
+#boardEditor p { width: 100%; margin-block: 8px; }
+#boards #boardMessage:not(:empty) { color: #ffcb99; margin-top: 12px; }
+#boardGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 20px 0;
+  gap: var(--gap);
+}
+.board-tile {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 26px);
+  border: 1px solid color-mix(in srgb, var(--tint) 24%, #292c41);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at top left, var(--surface), transparent 90%), #111524;
+  box-shadow: 0 10px 24px #0002;
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+.board-tile[data-width="2"] { grid-column: span 2; }
+.board-tile[data-width="3"] { grid-column: 1 / -1; }
+#boards .tile-title {
+  display: flex;
+  width: 100%;
+  justify-content: start;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  font-weight: 600;
+  font-size: 1.08rem;
+  color: #fafaff;
+  background: none;
+  text-decoration: none;
+  border: 0;
+}
+#boards a.tile-title:only-child { height: 100%; min-height: 90px; }
+.tile-title > svg { margin-left: auto; color: var(--accent); width: 18px; }
+.tile-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tint) 16%, transparent);
+  color: var(--accent);
+  text-align: center;
+}
+.board-tile strong { display: block; font-size: clamp(30px, 4vw, 54px); letter-spacing: -.04em; margin-block: 12px 4px; }
+.board-tile[data-widget="media"] strong {
+  font-size: 1.3rem;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 16px;
+}
+.board-tile meter { display: block; width: 100%; height: 18px; accent-color: var(--accent); }
+.board-tile meter::-webkit-meter-optimum-value { background: var(--accent); }
+#boards .board-tile > button { margin: 4px 6px 0 0; }
+#boards .tile-controls { margin-top: 16px; }
+#boards .tile-controls button { padding: 8px; }
+#boards .tile-controls .grip { touch-action: none; }
+#boards .tile-controls select { flex: 2 1 114px; }
+#boards .tile-controls input { flex: 1 1 70px; width: 70px; }
+#boards .grip { cursor: grab; user-select: none; color: var(--accent); }
+.board-tile.dragging { opacity: .6; }
+.board-tile.drop { outline: 2px dashed var(--accent); }
+#boardFiles { border-top: 1px solid var(--line); padding-top: 16px; }
+@media (max-width: 900px) {
+  #boardGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 590px) {
+  #boardGrid { grid-template-columns: minmax(0, 1fr); }
+  .board-tile[data-width="2"] { grid-column: auto; }
+  #boardTabs { width: 100%; }
+  #boards a.tile-title:only-child { min-height: 52px; }
+  #boards input, #boards select { font-size: 16px; }
+}
