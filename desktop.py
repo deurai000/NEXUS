@@ -17,6 +17,8 @@ from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QComboBox,
+    QFormLayout,
     QDialog,
     QInputDialog,
     QLabel,
@@ -33,7 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from controllers import auth, exchange, startup, trusted
+from controllers import auth, exchange, preferences, startup, trusted
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -50,7 +52,6 @@ class NexusDesktop(QWidget):
         self.retry.setSingleShot(True)
         self.retry.timeout.connect(self.resume_server)
         self.stopping = False
-        self.retry_delay = 3000
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         self.menu = QMenu(self)
         self.menu.addAction("Show NEXUS", self.restore_window)
@@ -88,6 +89,7 @@ class NexusDesktop(QWidget):
 
         self.status = QLabel("Server Offline")
         self.status.setWordWrap(True)
+        self.status.setStyleSheet("background-color: #111827; color: white; padding: 3px;")
         self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.start_button = QPushButton("Start Server")
@@ -112,18 +114,18 @@ class NexusDesktop(QWidget):
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
         pages = []
-        for name in ("Overview", "Permissions", "Devices", "Activity"):
+        for name in ("Overview", "Permissions", "Devices", "Activity", "Settings"):
             page = QWidget()
             pages.append(QVBoxLayout(page))
             self.tabs.addTab(page, name)
-        overview, permissions, devices, activity = pages
+        overview, permissions, devices, activity, settings = pages
         hint = QLabel("Stop the server to change access for all paired devices.")
         hint.setWordWrap(True)
         permissions.addWidget(hint)
         self.autostart = QCheckBox("Start NEXUS at Windows sign-in")
         self.autostart.setChecked(startup.enabled())
         self.autostart.clicked.connect(self.toggle_startup)
-        overview.addWidget(self.autostart)
+        settings.addWidget(self.autostart)
         self.allow_power = QCheckBox("PC power controls")
         self.allow_power.setToolTip("Allow lock, sleep, restart and shutdown")
         self.allow_projection = QCheckBox("Display projection")
@@ -135,11 +137,13 @@ class NexusDesktop(QWidget):
         self.transfer_button.clicked.connect(self.open_transfer)
         for control in (self.allow_power, self.allow_projection, self.allow_input, self.allow_files, self.allow_clipboard, self.allow_routines):
             permissions.addWidget(control)
+        self.remember = QCheckBox("Remember permissions on restart")
+        permissions.addWidget(self.remember)
         permissions.addStretch()
         overview.addWidget(self.transfer_button)
         self.dns_button = QPushButton("Configure DuckDNS HTTPS")
         self.dns_button.clicked.connect(self.setup_https)
-        overview.addWidget(self.dns_button)
+        settings.addWidget(self.dns_button)
         overview.addWidget(self.pair_button)
         self.share_button = QPushButton("Share Screen")
         self.share_button.setEnabled(False)
@@ -187,7 +191,82 @@ class NexusDesktop(QWidget):
 
         self.server.errorOccurred.connect(self.server_error)
 
-        self.setStyleSheet("""
+        self.auto_server = QCheckBox("Auto-start server with DuckDNS")
+        settings.insertWidget(1, self.auto_server)
+        options = QFormLayout()
+        settings.addLayout(options)
+        self.theme = QComboBox()
+        self.theme.addItems(["Dark", "Light"])
+        self.retry_choice = QComboBox()
+        self.history = QComboBox()
+        for seconds in preferences.DELAYS:
+            self.retry_choice.addItem(f"{seconds} seconds", seconds)
+        for lines in preferences.LIMITS:
+            self.history.addItem(f"{lines} lines", lines)
+        options.addRow("First network retry", self.retry_choice)
+        options.addRow("Appearance", self.theme)
+        options.addRow("Activity history", self.history)
+        self.feedback = QLabel("Changes save automatically on this PC.")
+        self.feedback.setWordWrap(True)
+        settings.addWidget(self.feedback)
+        settings.addStretch()
+        self.grant_boxes = {key: getattr(self, "allow_" + key) for key in preferences.PERMISSIONS}
+        self.settings_error = False
+        try:
+            saved = preferences.load()
+        except (OSError, ValueError, RecursionError):
+            saved = preferences.defaults()
+            self.settings_error = True
+            self.tabs.setCurrentIndex(4)
+            error = "Cannot load data/preferences.json. Using defaults with access off. Check file access or change a setting to replace it."
+            self.feedback.setText(error)
+            self.logs.appendPlainText(error)
+        self.apply_preferences(saved, saved["grants"])
+        for box in (self.auto_server, self.remember, *self.grant_boxes.values()):
+            box.clicked.connect(self.save_preferences)
+        for choice in (self.theme, self.retry_choice, self.history):
+            choice.activated.connect(self.save_preferences)
+
+    def apply_preferences(self, saved, grants):
+        self.saved = saved
+        self.session_grants = list(grants)
+        self.theme.setCurrentText(saved["theme"])
+        self.retry_choice.setCurrentIndex(self.retry_choice.findData(saved["retry"]))
+        self.history.setCurrentIndex(self.history.findData(saved["history"]))
+        self.logs.setMaximumBlockCount(saved["history"])
+        self.auto_server.setChecked(saved["auto_server"])
+        self.remember.setChecked(saved["remember"])
+        for key, box in self.grant_boxes.items():
+            box.setChecked(key in grants)
+        if not self.retry.isActive():
+            self.retry_delay = saved["retry"] * 1000
+        self.apply_theme()
+
+    def save_preferences(self):
+        grants = [key for key, box in self.grant_boxes.items() if box.isChecked()]
+        remember = self.remember.isChecked()
+        if not remember and self.sender() in self.grant_boxes.values():
+            self.session_grants = grants
+            return
+        saved = dict(theme=self.theme.currentText(), retry=self.retry_choice.currentData(),
+                     history=self.history.currentData(), auto_server=self.auto_server.isChecked(),
+                     remember=remember, grants=grants if remember else [])
+        try:
+            preferences.save(saved)
+        except (OSError, ValueError):
+            self.apply_preferences(self.saved, self.session_grants)
+            error = "Change reverted. Check available space and write access to the NEXUS data folder."
+            self.logs.appendPlainText(error)
+            self.feedback.setText(error)
+            QMessageBox.warning(self, "Settings", error)
+            return
+        self.settings_error = False
+        self.apply_preferences(saved, grants)
+        self.feedback.setText("Saved on this PC.")
+        self.logs.appendPlainText("Desktop preferences saved.")
+
+    def apply_theme(self):
+        style = """
             QWidget {
                 background-color: #111827;
                 color: white;
@@ -196,7 +275,7 @@ class NexusDesktop(QWidget):
             }
 
             QTabWidget::pane { border: 1px solid #374151; }
-            QTabBar::tab { padding: 10px 14px; background: #1f2937; color: #cbd5e1; }
+            QTabBar::tab { font-size: 14px; padding: 10px 7px; background: #1f2937; color: #cbd5e1; }
             QTabBar::tab:selected { background: #4338ca; color: white; }
             QListWidget::item { padding: 9px; }
             QListWidget::item:selected { background: #4338ca; color: white; }
@@ -223,7 +302,15 @@ class NexusDesktop(QWidget):
                 padding: 10px;
                 font-size: 12px;
             }
-        """)
+        """
+        if self.theme.currentText() == "Light":
+            style += """
+                QWidget { background-color: #f8fafc; color: #172554; }
+                QPushButton { background-color: #2563eb; color: white; }
+                QPlainTextEdit, QListWidget, QComboBox { background-color: white; color: #172554; }
+                QTabBar::tab:!selected { background-color: #e2e8f0; color: #334155; }
+            """
+        self.setStyleSheet(style)
 
     def set_status(self, text):
         self.status.setText(text)
@@ -321,6 +408,10 @@ class NexusDesktop(QWidget):
             configured = bool(trusted.hostname() and trusted.SECRET.is_file())
         except (OSError, ValueError):
             configured = False
+        if self.settings_error or not self.auto_server.isChecked():
+            self.show()
+            self.set_status("Check Settings before starting" if self.settings_error else "Server Offline")
+            return
         if not at_sign_in or not self.tray.isVisible() or not configured:
             self.show()
         if configured:
@@ -384,6 +475,7 @@ class NexusDesktop(QWidget):
             self.server_stopped()
             self.set_status("Check DuckDNS settings")
             return
+        self.remember.setEnabled(False)
         self.allow_power.setEnabled(False)
         self.allow_projection.setEnabled(False)
         self.allow_input.setEnabled(False)
@@ -395,7 +487,7 @@ class NexusDesktop(QWidget):
         self.logs.appendPlainText("Starting NEXUS…")
 
         self.set_status("Starting Server...")
-        self.status.setStyleSheet("color: #f59e0b;")
+        self.status.setStyleSheet("background-color: #111827; padding: 3px; color: #f59e0b;")
 
         self.start_button.setEnabled(False)
         self.stop_button.setEnabled(True)
@@ -424,7 +516,7 @@ class NexusDesktop(QWidget):
             return
 
         self.set_status("Initializing Server...")
-        self.status.setStyleSheet("color: #f59e0b;")
+        self.status.setStyleSheet("background-color: #111827; padding: 3px; color: #f59e0b;")
 
         self.stop_button.setEnabled(True)
         self.pair_button.setEnabled(False)
@@ -717,7 +809,7 @@ class NexusDesktop(QWidget):
     def stop_server(self):
         self.stopping = True
         self.retry.stop()
-        self.retry_delay = 3000
+        self.retry_delay = self.saved["retry"] * 1000
         self.set_status("Stopping Server...")
         self.stop_button.setEnabled(False)
         self.pair_button.setEnabled(False)
@@ -745,6 +837,7 @@ class NexusDesktop(QWidget):
             self.retry_delay = min(15000, self.retry_delay * 2)
             return
         self.stopping = False
+        self.remember.setEnabled(True)
         self.allow_power.setEnabled(True)
         self.allow_projection.setEnabled(True)
         self.allow_input.setEnabled(True)
@@ -754,7 +847,7 @@ class NexusDesktop(QWidget):
         self.dns_button.setEnabled(True)
 
         self.set_status("Server Offline")
-        self.status.setStyleSheet("color: #ef4444;")
+        self.status.setStyleSheet("background-color: #111827; padding: 3px; color: #ef4444;")
 
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
@@ -777,9 +870,9 @@ class NexusDesktop(QWidget):
 
             if self.stop_button.isEnabled():
 
-                self.retry_delay = 3000
+                self.retry_delay = self.saved["retry"] * 1000
                 self.set_status("Server Online")
-                self.status.setStyleSheet("color: #22c55e;")
+                self.status.setStyleSheet("background-color: #111827; padding: 3px; color: #22c55e;")
 
                 self.share_button.setEnabled(True)
                 self.pair_button.setEnabled(True)
