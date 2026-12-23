@@ -2,6 +2,7 @@ import json
 import os
 import secrets
 import sqlite3
+import time
 from datetime import datetime
 import sys
 import urllib.request
@@ -148,7 +149,9 @@ class NexusDesktop(QWidget):
         self.share_timer.timeout.connect(self.clear_sharing)
         overview.addWidget(self.share_button)
         overview.addStretch()
+        self.active_ids = set()
         self.device_summary = QLabel()
+        self.device_summary.setWordWrap(True)
         devices.addWidget(self.device_summary)
         self.device_list = QListWidget()
         devices.addWidget(self.device_list)
@@ -235,19 +238,35 @@ class NexusDesktop(QWidget):
             self.refresh_devices()
 
     def refresh_devices(self):
+        previous = self.device_list.currentItem()
+        selected = previous.data(Qt.ItemDataRole.UserRole) if previous else None
+        scroll = self.device_list.verticalScrollBar().value()
         self.device_list.clear()
         try:
             rows = auth.get_devices() if auth.DB_PATH.is_file() else []
         except (sqlite3.Error, OSError):
             self.device_summary.setText("Could not load devices. Try Refresh.")
             return
-        self.device_summary.setText(f"Authorized devices ({len(rows)})" if rows else "No authorized devices")
+        count = sum(row["id"] in self.active_ids for row in rows)
+        self.device_summary.setText(
+            f"{count} active · {len(rows)} authorized   (activity in the last 36 seconds)"
+            if rows else "No authorized devices")
         for row in rows:
             seen = datetime.fromtimestamp(row["last_seen"]).strftime("%Y-%m-%d %H:%M")
             name = " ".join(row["device_name"].split())
-            self.device_list.addItem(f"#{row['id']}   {name}   ·   Last seen {seen}")
+            state = "Active now" if row["id"] in self.active_ids else f"Last seen {seen}"
+            self.device_list.addItem(f"#{row['id']}   {state}   ·   {name}")
             item = self.device_list.item(self.device_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, row["id"])
+            item.setToolTip(name)
+            if row["id"] == selected:
+                self.device_list.setCurrentItem(item)
+        self.device_list.verticalScrollBar().setValue(scroll)
+
+    def update_presence(self, ids):
+        self.active_ids = set(ids)
+        if self.tabs.currentIndex() == 2 and self.isVisible():
+            self.refresh_devices()
 
     def revoke_selected(self):
         item = self.device_list.currentItem()
@@ -468,7 +487,21 @@ class NexusDesktop(QWidget):
 
             qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-            instruction = QLabel("This pairing code expires after 120 seconds.")
+            instruction = QLabel()
+            timer = QTimer(dialog)
+
+            def countdown():
+                remaining = max(0, pairing_data["expires_at"] - int(time.time()))
+                if remaining:
+                    instruction.setText(f"Scan within {remaining} seconds. Approve the device on this PC.")
+                else:
+                    timer.stop()
+                    qr_label.clear()
+                    instruction.setText("Code expired. Close and choose Pair New Device for a new code.")
+
+            timer.timeout.connect(countdown)
+            timer.start(1000)
+            countdown()
 
             instruction.setWordWrap(True)
 
@@ -483,7 +516,12 @@ class NexusDesktop(QWidget):
             layout.addWidget(instruction)
             layout.addWidget(close_button)
 
-            dialog.exec()
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            self.pair_dialog = dialog
+            try:
+                dialog.exec()
+            finally:
+                self.pair_dialog = None
 
         except Exception as error:
 
@@ -617,6 +655,7 @@ class NexusDesktop(QWidget):
             with opener.open(request, timeout=2) as response:
                 result = json.loads(response.read())
 
+            self.update_presence(result.get("active_devices", []))
             if self.share_timer.isActive() and not result.get("sharing"):
                 self.clear_sharing()
             if result.get("uninstall"):
@@ -630,6 +669,8 @@ class NexusDesktop(QWidget):
 
             self.approval_active = True
 
+            if getattr(self, "pair_dialog", None):
+                self.pair_dialog.accept()
             device = pending[0]
 
             message = QMessageBox(self)
@@ -665,6 +706,7 @@ class NexusDesktop(QWidget):
             )
 
         except Exception as error:
+            self.update_presence([])
             self.logs.appendPlainText(f"Pairing check: {error}")
 
         finally:
@@ -689,6 +731,9 @@ class NexusDesktop(QWidget):
     # Server stopped
 
     def server_stopped(self, code=0, *args):
+        if getattr(self, "pair_dialog", None):
+            self.pair_dialog.reject()
+        self.update_presence([])
         self.share_button.setEnabled(False)
         self.clear_sharing()
         if code == 75 and not self.quitting and not self.stopping:

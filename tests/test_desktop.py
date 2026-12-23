@@ -32,6 +32,13 @@ class DesktopTests(unittest.TestCase):
             w.refresh_devices()
             self.assertEqual(w.device_list.count(), 2)
             w.device_list.setCurrentRow(0)
+            w.show()
+            w.update_presence([1, 2])
+            self.assertIn("2 active", w.device_summary.text())
+            self.assertIn("Active now", w.device_list.currentItem().text())
+            w.update_presence([])
+            self.assertIn("Last seen", w.device_list.currentItem().text())
+            w.hide()
             with patch.object(QMessageBox, "question", return_value=QMessageBox.No):
                 w.revoke.click()
             self.assertEqual(len(auth.get_devices()), 2)
