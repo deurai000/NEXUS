@@ -18,6 +18,12 @@ class DesktopTests(unittest.TestCase):
         self.load_settings = settings.start()
         self.addCleanup(settings.stop)
 
+    def test_power_and_projection_start_disabled(self):
+        w = NexusDesktop()
+        self.addCleanup(lambda: w.tray.hide())
+        self.assertFalse(w.allow_power.isChecked())
+        self.assertFalse(w.allow_projection.isChecked())
+
     def test_invalid_settings_stop_before_launch(self):
         self.load_settings.side_effect = RuntimeError("Invalid settings")
         with patch("start_nexus.subprocess.Popen") as child:

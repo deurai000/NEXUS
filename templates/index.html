@@ -97,13 +97,13 @@
 {% endfor %}
 </div></div>
 {% elif page == 'screens' %}
-<div id="screens"><section id="displays">{{heading('monitor','Displays')}}<div id="screensList">Detecting displays…</div><div id="brightness"></div></section><p>Change Windows projection mode</p><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
+<div id="screens"><section id="displays">{{heading('monitor','Displays')}}<div id="screensList">Detecting displays…</div><div id="brightness"></div></section><p>Change Windows projection mode</p><small id="controlStatus" role="status">Checking permissions…</small><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button disabled data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
 {% elif page == 'window' %}
 <div id="window"><p>Apply to the foreground window on your PC</p><div class="actions">{% for id in ['snap_left','snap_right','maximize','minimize','restore','move_left','move_right','desktop'] %}<button data-window="{{id}}">{{id|replace('_',' ')|title}}</button>{% endfor %}</div></div>
 {% elif page == 'power' %}
-<div><section id="power"><div class="powers">
+<div><section id="power"><p id="controlStatus" role="status">Checking permissions…</p><div class="powers">
 {% for id,ico,label in [('lock','lock','Lock PC'),('restart','rotate-cw','Restart'),('shutdown','power','Shut down'),('sleep','moon','Sleep')] %}
-<button data-power="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div></section>
+<button disabled data-power="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div></section>
 </div>
 {% elif page == 'settings' %}
 <div id="settings"><h2>Weather</h2>
@@ -118,11 +118,12 @@
 </main>
 <span hidden id="host">{{host}}</span>
 <dialog aria-labelledby="title"><div class="top"><h2 id="title"></h2>{{tool('x','Close','id="close"')}}</div>
-<div id="confirm" hidden><p id="warning"></p><button id="approve">Confirm</button></div>
+<div id="confirm" hidden><p id="warning"></p><div class="row"><button id="cancelControl" autofocus>Cancel</button><button id="approve">Confirm</button></div></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
 {% if page == 'audio' %}<script src="/static/js/media.js"></script>{% endif %}
 {% if page == 'stats' %}<script src="/static/js/monitor.js"></script>{% endif %}
+{% if page in ['power','screens'] %}<script src="/static/js/pc-controls.js"></script>{% endif %}
 <script src="/static/js/dashboard.js"></script><script src="/static/js/pwa.js"></script>
 {% if page in ['allapps','spaces'] %}<script src="/static/js/applications.js"></script>{% endif %}
 {% if page == 'presentation' %}<script src="/static/js/presentation.js"></script>{% endif %}

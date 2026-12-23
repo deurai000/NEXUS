@@ -222,6 +222,8 @@ def power_control():
     if not authenticated():
         return jsonify(error="Unauthorized"), 401
     validate_csrf()
+    if os.environ.get("NEXUS_POWER") != "1":
+        return jsonify(error="Enable PC power controls on Windows first."), 403
     action = request.form.get("action")
     if not action or action != request.form.get("confirm"):
         return jsonify(error="Confirmation required"), 400
@@ -354,7 +356,11 @@ def display_control():
 
     validate_csrf()
 
+    if os.environ.get("NEXUS_PROJECTION") != "1":
+        return jsonify(error="Enable Display projection on Windows first."), 403
     mode = request.form.get("mode", "")
+    if not mode or mode != request.form.get("confirm"):
+        return jsonify(error="Confirm this projection change."), 400
 
     try:
         return jsonify(change_display_mode(mode))
