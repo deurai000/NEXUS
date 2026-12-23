@@ -157,7 +157,7 @@ class Requests:
             job = self.job
             if not self._active() or job["status"] != "pending":
                 return None
-            device = next((d for d in auth.get_devices() if d["id"] == job["device"]), None)
+            device = next((d for d in auth.get_devices() if d["id"] == job["device"] and auth.permits(d, "uninstall")), None)
             if not device:
                 job["status"] = "expired"
                 return None
@@ -184,7 +184,7 @@ class Requests:
             fresh = applications.catalog(refresh=True).get(job["key"])
             if (not applications.discovery_available() or target(fresh) != job["item"]
                     or time.monotonic() >= job["deadline"]
-                    or not any(d["id"] == job["device"] for d in auth.get_devices())):
+                    or not any(d["id"] == job["device"] and auth.permits(d, "uninstall") for d in auth.get_devices())):
                 state = "expired"
                 return
             state = remove(job["item"])

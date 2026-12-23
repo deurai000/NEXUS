@@ -94,6 +94,22 @@ class DesktopTests(unittest.TestCase):
         self.assertTrue(w.allow_input.isChecked())
         self.assertEqual(preferences.load()["grants"], ["input"])
 
+    def test_access_editor_applies_read_only(self):
+        from PySide6.QtWidgets import QCheckBox, QDialog
+        with tempfile.TemporaryDirectory() as folder, patch.object(auth, "DB_PATH", Path(folder) / "test.db"):
+            auth.initialize_database()
+            token = auth.authorize_device("Test")
+            w = self.window()
+            w.tabs.setCurrentIndex(2)
+            w.device_list.setCurrentRow(0)
+            def accept(dialog):
+                next(box for box in dialog.findChildren(QCheckBox) if box.text().startswith("Read-only")).click()
+                return QDialog.Accepted
+            with patch.object(QDialog, "exec", accept):
+                w.edit_access()
+            self.assertEqual(auth.validate_device(token)["policy"], "")
+            self.assertIn("Read-only", w.device_list.item(0).text())
+
     def test_device_selection_and_confirmation(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(auth, "DB_PATH", Path(folder) / "test.db"):
             w = NexusDesktop()

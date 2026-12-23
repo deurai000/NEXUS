@@ -45,9 +45,9 @@
         projection: "Display projection",
       };
       if ($("#permissions"))
-        $("#permissions").textContent = Object.keys(labels)
+        $("#permissions").textContent = (p.read_only ? "Read-only access" : Object.keys(labels)
           .map((k) => labels[k] + (p[k] ? " enabled" : " off"))
-          .join(" · ");
+          .join(" · ")) + (p.expires_at ? " · Expires " + new Date(p.expires_at * 1000).toLocaleString() : "");
       for (const el of all("[data-access]"))
         el.textContent = p[el.dataset.access]
           ? ""

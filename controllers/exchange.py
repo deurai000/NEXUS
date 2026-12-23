@@ -28,7 +28,10 @@ def valid(name):
 
 
 def available(p):
-    return valid(p.name) and not p.is_symlink() and p.is_file() and 0 < p.stat().st_size <= LIMIT
+    if not valid(p.name) or p.is_symlink() or not p.is_file():
+        return False
+    info = p.stat()
+    return info.st_nlink == 1 and 0 < info.st_size <= LIMIT
 
 
 def listing():

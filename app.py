@@ -21,6 +21,7 @@ from waitress import serve
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from controllers.approval import ApprovalGate
+from controllers import security
 from controllers.foundation import configure_errors, load_settings
 from controllers import applications, routines, screen, uninstall, remote
 from controllers.applications import launch_application
@@ -53,6 +54,8 @@ initialize_database()
 
 app = Flask(__name__)
 configure_errors(app)
+app.before_request(security.throttle)
+app.after_request(security.log_result)
 pairing_manager = PairingManager()
 local_pcs = LocalPCs()
 MANAGEMENT_TOKEN = os.environ.pop("NEXUS_MANAGEMENT_TOKEN", "")
@@ -95,6 +98,7 @@ def current_device():
 
     device = validate_device(token)
     if device:
+        security.enforce(device)
         with _activity_lock:
             _activity[device["id"]] = time.monotonic()
     return device
@@ -133,6 +137,8 @@ def security_headers(response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Referrer-Policy"] = "no-referrer"
 
     return response
@@ -554,12 +560,13 @@ def redeem_pairing():
     if not isinstance(request_secret, str):
         return jsonify({"error": "Invalid request secret."}), 400
 
-    device_name = pairing_manager.consume_approved(request_id, request_secret)
+    approval = pairing_manager.consume_approved(request_id, request_secret)
 
-    if device_name is None:
+    if approval is None:
         return jsonify({"error": "Request not approved or expired."}), 403
 
-    device_token = authorize_device(device_name, remember=True)
+    device_name, read_only = approval
+    device_token = authorize_device(device_name, remember=True, read_only=read_only)
 
     session.clear()
     session.permanent = True
@@ -664,7 +671,10 @@ def decide_pairing_request():
     if not isinstance(approved, bool):
         return jsonify({"error": "Invalid decision."}), 400
 
-    success = pairing_manager.decide(request_id, approved)
+    read_only = data.get("read_only", False)
+    if not isinstance(read_only, bool):
+        abort(400)
+    success = pairing_manager.decide(request_id, approved, read_only)
 
     if not success:
         return jsonify({"error": "Request expired or unavailable."}), 404

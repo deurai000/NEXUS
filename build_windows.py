@@ -32,7 +32,7 @@ def include(path):
 
 
 with zipfile.ZipFile(out/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel=4) as z:
-    for name in ('desktop.py','app.py','start_nexus.py','README.md'):
+    for name in ('desktop.py','app.py','start_nexus.py','README.md','Verify-Update.ps1'):
         z.write(root/name,name)
     z.write(root/'config.example.py','config.py')
     z.write(caddy, 'data/caddy-duckdns.exe')

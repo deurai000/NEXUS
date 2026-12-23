@@ -13,7 +13,7 @@ from flask import Blueprint, Response, abort, jsonify, request
 from PIL import Image, ImageDraw, ImageGrab
 
 from . import remote
-from .auth import get_devices
+from .auth import get_devices, permits
 
 QUALITY = {"data": (800, 45), "balanced": (1280, 65), "detail": (1920, 82)}
 PERIOD = 600
@@ -92,7 +92,7 @@ def routes(current_device, local, csrf):
     @bp.get("/api/local/screen")
     def choices():
         local()
-        return jsonify(devices=[dict(id=d["id"], name=d["device_name"]) for d in get_devices()],
+        return jsonify(devices=[dict(id=d["id"], name=d["device_name"]) for d in get_devices() if permits(d, "screen")],
                        displays=[dict(name=d.name, box=d.box) for d in displays()])
 
     @bp.post("/api/local/screen")
@@ -108,7 +108,7 @@ def routes(current_device, local, csrf):
                 return jsonify(ok=True)
             viewer = data.get("device")
             display = next((d for d in displays() if d.name == data.get("monitor")),None)
-            if display is None or viewer not in [d["id"] for d in get_devices()]:
+            if display is None or viewer not in [d["id"] for d in get_devices() if permits(d, "screen")]:
                 abort(400)
             grant = Grant(viewer, display, secrets.token_urlsafe(24), time.monotonic()+PERIOD)
             return jsonify(seconds=PERIOD)
@@ -132,7 +132,7 @@ def routes(current_device, local, csrf):
                 if grant.display not in displays():
                     grant = None
                     return jsonify(error="Display layout changed. Share again on the PC."),409
-                control = os.environ.get("NEXUS_INPUT") == "1"
+                control = os.environ.get("NEXUS_INPUT") == "1" and permits(user, "input")
                 if action == "join":
                     return jsonify(key=grant.key, display=grant.display.name, control=control,
                                    remaining=int(grant.expires-time.monotonic()))

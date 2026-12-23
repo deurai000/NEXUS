@@ -87,7 +87,7 @@ class PairingManager:
                 if data["status"] == "pending"
             ]
 
-    def decide(self, request_id, approved):
+    def decide(self, request_id, approved, read_only=False):
         with self.lock:
             self.cleanup()
 
@@ -96,6 +96,7 @@ class PairingManager:
             if not data or data["status"] != "pending":
                 return False
 
+            data["read_only"] = read_only
             data["status"] = "approved" if approved else "rejected"
 
             return True
@@ -133,4 +134,4 @@ class PairingManager:
 
             del self.requests[request_id]
 
-            return device_name
+            return device_name, data["read_only"]
