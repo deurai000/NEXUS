@@ -86,3 +86,30 @@ class ScreenTests(unittest.TestCase):
         self.allow()
         self.client.post("/api/local/screen",headers={"X-Local":"yes"},json={"stop":True})
         self.assertEqual(self.send("join").status_code,403)
+
+    def test_keyboard_and_video_consent(self):
+        self.assertEqual(self.send("offer").status_code, 403)
+        self.allow()
+        with patch.object(screen.remote, "perform") as send:
+            self.assertEqual(self.send("keyboard", kind="enter").status_code, 403)
+            os.environ["NEXUS_INPUT"] = "1"
+            self.assertEqual(self.send("keyboard", kind="text", text="Hi").status_code, 200)
+            send.assert_called_once_with({"action": "text", "text": "Hi"})
+            self.send("stop")
+            self.assertEqual(self.send("keyboard", kind="enter").status_code, 403)
+        self.capture.assert_not_called()
+
+    def test_stream_revocation(self):
+        self.allow()
+        with patch.object(screen.rtc, "video_offer"), patch.object(screen.rtc.Stream, "answer",
+                autospec=True, return_value="answer") as signal:
+            self.assertEqual(self.send("offer").status_code, 200)
+            stream = signal.call_args.args[0]
+            self.assertEqual(self.send("tune", fps=5, quality="data").status_code, 200)
+            self.assertEqual(stream.settings, ("data", 5))
+            self.assertEqual(self.send("tune", fps=500, quality="data").status_code, 400)
+            self.assertIsNotNone(stream.capture(stream, "data"))
+            with patch.object(screen, "get_devices", return_value=[]):
+                self.assertIsNone(stream.capture(stream, "data"))
+            self.assertTrue(stream.stopped.is_set())
+            self.assertEqual(self.send("join").status_code, 403)

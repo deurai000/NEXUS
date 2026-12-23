@@ -1,9 +1,10 @@
-<div id="screen" hidden>
-  <div class="line"><h2>{{icon('monitor-play')}}Live Screen</h2><small id="liveState" role="status">Disconnected</small></div>
+<div id="screen">
+  <div class="line"><h2>{{icon('monitor')}}Live Desktop</h2><small id="liveState" role="status">Disconnected</small></div>
   <div class="viewer">
-    <div id="placeholder">{{icon('monitor-play')}}<b>View your PC here</b>
+    <div id="placeholder">{{icon('monitor')}}<b>View your PC here</b>
       <p>In NEXUS Control, click Share Screen and choose this device and a monitor. Then connect below.</p>
     </div>
+    <video id="liveVideo" muted autoplay playsinline hidden></video>
     <img id="liveFrame" alt="Shared Windows display" hidden draggable="false">
   </div>
   <div class="row">
@@ -13,8 +14,9 @@
     <button id="expandView" disabled>{{icon('maximize-2')}}Expand</button>
   </div>
   <div class="row">
-    <label>Image quality<select id="quality"><option value="data">Low · 800 px</option><option value="balanced" selected>Balanced · 1280 px</option><option value="detail">High · 1920 px</option></select></label>
-    <label>Refresh limit<select id="fps"><option value="2">2 fps</option><option selected value="5">5 fps</option><option value="9">9 fps</option></select></label>
+    <label>Image quality<select id="quality"><option selected value="auto">Automatic</option><option value="data">Low · 800 px</option><option value="balanced">Balanced · 1280 px</option><option value="detail">High · 1920 px</option></select></label>
+    <label>Refresh limit<select id="fps"><option value="2">2 fps</option><option value="5">5 fps</option><option selected value="10">10 fps</option><option value="15">15 fps</option></select></label>
+    <label>Zoom<select id="zoom"><option value="1">Fit</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select></label>
     <label>Pointer mode<select id="tapMode" disabled><option value="">View only</option><option value="move">Position</option><option value="click">Left click</option><option value="double">Double-click</option><option value="secondary">Right click</option></select></label>
   </div>
   <small id="liveHint">No audio. Screenshots save the displayed frame on this device.</small>

@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/static/css/pages.css">
 {% if page in ['allapps','spaces'] %}<link rel="stylesheet" href="/static/css/applications.css">{% endif %}
 {% if page == 'presentation' %}<link rel="stylesheet" href="/static/css/presentation.css">{% endif %}
+{% if page == 'screen' %}<link rel="stylesheet" href="/static/css/screen.css">{% endif %}
 </head>
 <body data-page="{{page}}">
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/dashboard.svg#{{name}}"/></svg>{% endmacro %}
@@ -105,6 +106,8 @@
 {% for id,ico,label in [('lock','lock','Lock PC'),('restart','rotate-cw','Restart'),('shutdown','power','Shut down'),('sleep','moon','Sleep')] %}
 <button disabled data-power="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div></section>
 </div>
+{% elif page == 'screen' %}
+{% include 'screen.html' %}
 {% elif page == 'computers' %}
 <div id="computers">
   <section>
@@ -157,4 +160,5 @@
 {% endif %}
 {% if page in ['home','settings'] %}<script src="/static/js/weather.js"></script>{% endif %}
 {% if page == 'computers' %}<script src="/static/js/computers.js"></script>{% endif %}
+{% if page == 'screen' %}<script src="/static/js/screen.js"></script>{% endif %}
 </body></html>

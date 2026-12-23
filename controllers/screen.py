@@ -12,7 +12,7 @@ import win32api
 from flask import Blueprint, Response, abort, jsonify, request
 from PIL import Image, ImageDraw, ImageGrab
 
-from . import remote
+from . import remote, rtc
 from .auth import get_devices, permits
 
 QUALITY = {"data": (800, 45), "balanced": (1280, 65), "detail": (1920, 82)}
@@ -33,7 +33,7 @@ def displays():
     return result
 
 
-def capture(display, quality):
+def snapshot(display, quality):
     x, y, right, bottom = display.box
     image = ImageGrab.grab(bbox=display.box, all_screens=True).convert("RGB")
     if image.size != (right-x, bottom-y):
@@ -42,8 +42,14 @@ def capture(display, quality):
     if x <= px < right and y <= py < bottom:
         a, b = px-x, py-y
         ImageDraw.Draw(image).ellipse((a-9,b-9,a+9,b+9), outline="white", fill="#6848ed", width=3)
-    width, compression = QUALITY[quality]
+    width, _ = QUALITY[quality]
     image.thumbnail((width, width), Image.Resampling.BILINEAR)
+    return image
+
+
+def capture(display, quality):
+    image = snapshot(display, quality)
+    compression = QUALITY[quality][1]
     buf = io.BytesIO()
     image.save(buf, "JPEG", quality=compression)
     return buf.getvalue()
@@ -56,12 +62,42 @@ class Grant:
     key: str
     expires: float
     next_frame: float = 0
+    stream: rtc.Stream | None = None
 
 
 def routes(current_device, local, csrf):
     bp = Blueprint("screen", __name__)
     lock = threading.Lock()
     grant = None
+
+    def end():
+        nonlocal grant
+        if grant and grant.stream:
+            grant.stream.close()
+        grant = None
+
+    def video_frame(stream, quality):
+        switch = ctypes.windll.user32.SetThreadDpiAwarenessContext
+        switch.restype = ctypes.c_void_p
+        previous = switch(ctypes.c_void_p(-4))
+        if not previous:
+            return None
+        try:
+            with lock:
+                if not grant or grant.stream is not stream:
+                    return None
+                if (not active() or time.monotonic() >= stream.deadline or
+                        grant.display not in displays() or not any(
+                            d["id"] == grant.viewer and permits(d, "screen") for d in get_devices())):
+                    end()
+                    return None
+                display = grant.display
+            image = snapshot(display, quality)
+            with lock:
+                if active() and grant.stream is stream and display in displays():
+                    return image
+        finally:
+            switch(ctypes.c_void_p(previous))
 
     def active():
         return grant is not None and time.monotonic() < grant.expires
@@ -104,12 +140,13 @@ def routes(current_device, local, csrf):
             abort(400)
         with lock:
             if data.get("stop") is True:
-                grant = None
+                end()
                 return jsonify(ok=True)
             viewer = data.get("device")
             display = next((d for d in displays() if d.name == data.get("monitor")),None)
             if display is None or viewer not in [d["id"] for d in get_devices() if permits(d, "screen")]:
                 abort(400)
+            end()
             grant = Grant(viewer, display, secrets.token_urlsafe(24), time.monotonic()+PERIOD)
             return jsonify(seconds=PERIOD)
 
@@ -120,22 +157,71 @@ def routes(current_device, local, csrf):
         if not user:
             abort(401)
         csrf()
+        if not permits(user, "screen"):
+            abort(403)
+        if action == "offer":
+            with lock:
+                if (not active() or grant.viewer != user["id"] or
+                        request.form.get("key") != grant.key):
+                    abort(403)
+                if grant.stream and not grant.stream.stopped.is_set():
+                    abort(409)
+                try:
+                    offer = rtc.video_offer(request.form.get("sdp", ""), request.remote_addr)
+                except ValueError:
+                    abort(400)
+                grant.stream = stream = rtc.Stream(video_frame)
+            try:
+                answer = stream.answer(offer)
+            except Exception:
+                return jsonify(error="Direct video unavailable."), 503
+            with lock:
+                if not active() or grant.stream is not stream:
+                    stream.close()
+                    abort(403)
+                return jsonify(sdp=answer, type="answer")
         with lock:
             if not active() or grant.viewer != user["id"]:
                 return jsonify(error="On the PC, select Share Screen and choose this device."), 403
             if action != "join" and request.form.get("key") != grant.key:
                 abort(403)
             if action == "stop":
-                grant = None
+                end()
                 return jsonify(ok=True)
             try:
                 if grant.display not in displays():
-                    grant = None
+                    end()
                     return jsonify(error="Display layout changed. Share again on the PC."),409
                 control = os.environ.get("NEXUS_INPUT") == "1" and permits(user, "input")
                 if action == "join":
                     return jsonify(key=grant.key, display=grant.display.name, control=control,
                                    remaining=int(grant.expires-time.monotonic()))
+                if action == "fallback":
+                    if grant.stream:
+                        grant.stream.close()
+                        grant.stream = None
+                    return jsonify(ok=True)
+                if action == "tune":
+                    quality = request.form.get("quality")
+                    fps = request.form.get("fps", type=int)
+                    if quality not in QUALITY or fps not in (2, 5, 10, 15):
+                        abort(400)
+                    if not grant.stream or grant.stream.stopped.is_set():
+                        abort(409)
+                    grant.stream.settings = (quality, fps)
+                    grant.stream.refresh()
+                    return jsonify(ok=True)
+                if action == "keyboard":
+                    if not control:
+                        abort(403)
+                    kind = request.form.get("kind")
+                    if kind not in ("text", "enter"):
+                        abort(400)
+                    try:
+                        remote.perform({"action": kind, "text": request.form.get("text", "")})
+                    except ValueError:
+                        abort(400)
+                    return jsonify(ok=True)
                 if action == "frame":
                     quality = request.form.get("quality", "balanced")
                     if quality not in QUALITY:
@@ -146,7 +232,7 @@ def routes(current_device, local, csrf):
                     grant.next_frame = now + 0.1
                     frame = capture(grant.display,quality)
                     if not active() or grant.display not in displays():
-                        grant = None
+                        end()
                         abort(409)
                     return Response(frame, mimetype="image/jpeg", headers={"Cache-Control":"no-store"})
                 if action == "pointer":

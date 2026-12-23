@@ -22,7 +22,7 @@ def required(path, method):
     if path.startswith("/api/tools/files/") or path == "/api/tools/files":
         return ("files",)
     if path.startswith("/api/screen/"):
-        return ("screen", "input") if path == "/api/screen/pointer" else ("screen",)
+        return ("screen", "input") if path in ("/api/screen/pointer", "/api/screen/keyboard") else ("screen",)
     if method in ("GET", "HEAD", "OPTIONS"):
         return ()
     if path == "/api/routines":

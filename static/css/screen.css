@@ -1,0 +1,58 @@
+#screen {
+  display: grid;
+  gap: 16px;
+  padding: 12px var(--edge) 28px;
+  color: #eef0ff;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#screen .line, #screen .row, #screen h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+#screen .line {justify-content: space-between}
+#screen small, #screen label, #screen p {color: #bbc2dc}
+#screen label {display: grid; gap: 6px; flex: 1 1 125px; font-size: 14px}
+#screen :is(button,select,input) {
+  min-height: 44px;
+  min-width: 0;
+  background: #1a2035;
+  color: inherit;
+  border: 1px solid #373c55;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font: inherit;
+}
+#screen input {flex: 1}
+#screen button:disabled {opacity: .5}
+#screen #connectView {background: #6345db}
+#screen #stopView {background: #a2284c}
+#screen .viewer {
+  height: clamp(210px, 50dvh, 800px);
+  display: flex;
+  overflow: auto;
+  background: #060813;
+  border: 1px solid #303450;
+  border-radius: 18px;
+}
+#placeholder {margin: auto; text-align: center; padding: 20px; max-width: 420px}
+#placeholder svg {display: block; width: 42px; height: 42px; color: #ac96ff; margin: 0 auto 12px}
+#screen :is(img,video) {margin: auto; flex: none; max-width: none; height: auto; align-self: center}
+body.viewing #screen {
+  position: fixed;
+  inset: 0;
+  background: #060813;
+  z-index: 100;
+  padding: 6px;
+  gap: 4px;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  overflow: auto;
+}
+body.viewing #screen :is(.line,#liveHint,.row label:nth-child(-n+2),#saveFrame) {display:none}
+body.viewing #screen .viewer {height: 100%; min-height: 90px}
+body.viewing #screen .row {justify-content: center}
+body.viewing #screen label {display:flex; align-items:center; justify-content:center}
+#screen [hidden] {display: none !important}

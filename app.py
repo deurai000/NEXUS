@@ -156,6 +156,7 @@ PAGES = {
     "window": ("/windows", "panels-top-left", "Windows"),
     "spaces": ("/workspaces", "layers", "Workspaces"),
     "power": ("/power", "power", "PC Controls"),
+    "screen": ("/screen", "monitor", "Live Desktop"),
     "computers": ("/computers", "monitor", "My PCs"),
     "settings": ("/settings", "settings", "Settings"),
 }
@@ -614,7 +615,7 @@ app.register_blueprint(uninstall.routes(removals, current_device, validate_csrf,
 @app.before_request
 def guard_pc_approval():
     # The desktop owns this mutex throughout each local approval dialog.
-    if request.path in ("/api/tools/input", "/api/screen/pointer", "/api/windows/control"):
+    if request.path in ("/api/tools/input", "/api/screen/pointer", "/api/screen/keyboard", "/api/windows/control"):
         remote.lock.acquire()
         g.input_guard = True
         if removals.waiting() or not approval_gate.acquire():
