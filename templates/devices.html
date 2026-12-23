@@ -8,7 +8,7 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1">
 
-    <title>NEXUS - Authorized Devices</title>
+    <title>NEXUS - This Device</title>
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
@@ -58,10 +58,10 @@
         </a>
 
         <h1 style="margin-top: 25px;">
-            Authorized Devices
+            This Device
         </h1>
 
-        <p>Manage devices connected to NEXUS.</p>
+        <p>To manage other devices, open Devices in NEXUS Control on Windows.</p>
 
         {% for device in devices %}
 
@@ -102,7 +102,7 @@
 
                     <button type="submit"
                             class="revoke-button">
-                        Revoke Access
+                        Unpair this device
                     </button>
 
                 </form>

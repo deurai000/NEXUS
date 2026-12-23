@@ -32,8 +32,11 @@
     }
   }
   async function permissions() {
+    const windows = page === "window" ? all("[data-window]") : [];
+    for (const button of windows) button.disabled = true;
     try {
       const p = await send("permissions");
+      for (const button of windows) button.disabled = !p.input;
       const labels = {
         input: "Remote input",
         files: "File sharing",
@@ -55,7 +58,7 @@
       notify(e.message);
     }
   }
-  if (["remote", "files", "settings"].includes(page)) {
+  if (["remote", "files", "settings", "window"].includes(page)) {
     permissions();
     window.addEventListener("nexus-reconnected", permissions);
   }

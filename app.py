@@ -20,6 +20,7 @@ from flask import (
 from waitress import serve
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from controllers.approval import ApprovalGate
 from controllers.foundation import configure_errors, load_settings
 from controllers import applications, routines, screen, uninstall, remote
 from controllers.applications import launch_application
@@ -53,12 +54,15 @@ app = Flask(__name__)
 configure_errors(app)
 pairing_manager = PairingManager()
 MANAGEMENT_TOKEN = os.environ.pop("NEXUS_MANAGEMENT_TOKEN", "")
+approval_gate = ApprovalGate(os.environ.pop("NEXUS_APPROVAL_GATE", None))
 app.secret_key = config.SECRET_KEY
 
 # Trust the single local Caddy reverse proxy.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 app.config.update(
+    SESSION_COOKIE_NAME="__Host-nexus_session",
+    SESSION_COOKIE_PATH="/",
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=True,
     SESSION_COOKIE_SAMESITE="Strict",
@@ -195,7 +199,7 @@ def devices():
         return redirect(url_for("pairing_page"))
 
     return render_template(
-        "devices.html", devices=get_devices(), current_id=device["id"]
+        "devices.html", devices=[row for row in get_devices() if row["id"] == device["id"]], current_id=device["id"]
     )
 
 
@@ -210,21 +214,15 @@ def remove_device(device_id):
 
     validate_csrf()
 
+    if device_id != device["id"]:
+        abort(403, description="Manage other devices in NEXUS Control on Windows.")
     revoke_device(device_id)
-
-    if device_id == device["id"]:
-
-        session.clear()
-
-        response = make_response(redirect(url_for("login")))
-
-        response.delete_cookie(
-            DEVICE_COOKIE, path="/", secure=True, httponly=True, samesite="Strict"
-        )
-
-        return response
-
-    return redirect(url_for("devices"))
+    session.clear()
+    response = make_response(redirect(url_for("pairing_page")))
+    response.delete_cookie(
+        DEVICE_COOKIE, path="/", secure=True, httponly=True, samesite="Strict"
+    )
+    return response
 
 
 # Live hardware monitoring
@@ -453,6 +451,9 @@ def window_control():
 
     validate_csrf()
 
+    if os.environ.get("NEXUS_INPUT") != "1":
+        return jsonify(error="Enable remote input on Windows first."), 403
+
     action = request.form.get("action", "")
 
     try:
@@ -595,16 +596,21 @@ app.register_blueprint(uninstall.routes(removals, current_device, validate_csrf,
 
 @app.before_request
 def guard_pc_approval():
-    # Serialize in-flight input with creation of uninstall prompts.
+    # The desktop owns this mutex throughout each local approval dialog.
     if request.path in ("/api/tools/input", "/api/screen/pointer", "/api/windows/control"):
         remote.lock.acquire()
         g.input_guard = True
-        if removals.waiting():
+        if removals.waiting() or not approval_gate.acquire():
+            return jsonify(error="Remote input paused for Windows approval."), 409
+        g.approval_guard = True
+        if pairing_manager.get_pending_requests():
             return jsonify(error="Remote input paused for Windows approval."), 409
 
 
 @app.teardown_request
 def release_input_guard(error):
+    if g.pop("approval_guard", False):
+        approval_gate.release()
     if g.pop("input_guard", False):
         remote.lock.release()
 

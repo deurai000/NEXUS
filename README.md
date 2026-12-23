@@ -45,6 +45,13 @@ Choose **Pair New Device** in Overview. Scan the QR code within two minutes, ent
 
 **Devices** refreshes automatically while open. **Active now** means an authenticated request arrived in the last 36 seconds. A sleeping phone can remain authorized without showing as active. Revoking a device blocks its next authenticated request. To reconnect, pair again with a new code.
 
+### Device permissions
+
+- **On your phone**, open Settings → View this device to review or remove your own authorization. Use **Devices** on Windows to revoke another phone or tablet.
+- **On Windows**, enable **Control mouse, keyboard and windows** before starting the server to use window commands. File sharing and clipboard access remain separate choices.
+- NEXUS pauses remote input during Windows approval prompts for pairing, screen sharing, device revocation and application removal. Complete the prompt using your PC, then retry the command.
+- After upgrading, reload any open controller pages once to refresh the browser session. Paired devices keep their existing authorization.
+
 ## Share files and clipboard text
 
 Stop the server in NEXUS Control and enable file sharing, clipboard access or both. Restart the server and open **Files** on the paired device.
@@ -119,7 +126,7 @@ Use the hostname in the pairing QR code. Both HTTPS modes listen on port 8443 on
 - **Upgrade** by choosing **Quit NEXUS** in the system tray, then running the new setup executable. Setup checks the bundled runtime before replacing an existing installation. Use the same Windows account. No separate Python installation is required.
 - **Uninstall** from **Windows Settings → Apps → Installed apps → NEXUS**. Setup removes the bundled program, Start menu shortcut and matching Windows sign-in entry. Older releases need an upgrade to v3.3.0 or later to add this option.
 - **Data stays on this PC** in `%LOCALAPPDATA%\Programs\NEXUS\data`. Reinstalling reuses preferences, remembered permissions, authorized devices, DuckDNS credentials and transfer folders. Before giving away a PC, revoke devices and remove private data separately. Extra files outside this folder may be retained in a sibling `NEXUS.previous-*` directory.
-- **Verify a build** with `NEXUS-Setup-4.0.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+- **Verify a build** with `NEXUS-Setup-4.1.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
 
 ## Security and privacy
 

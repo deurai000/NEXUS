@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 import qrcode
 from controllers.version import VERSION
+from controllers.approval import ApprovalGate
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
@@ -70,6 +71,8 @@ class NexusDesktop(QWidget):
 
         self.server = QProcess(self)
         self.management_token = secrets.token_urlsafe(32)
+        self.approval_name = "Local\\NEXUS.Approval." + secrets.token_hex(16)
+        self.approval_gate = ApprovalGate(self.approval_name)
         self.approval_active = False
 
         self.pairing_timer = QTimer(self)
@@ -129,7 +132,7 @@ class NexusDesktop(QWidget):
         self.allow_power = QCheckBox("PC power controls")
         self.allow_power.setToolTip("Allow lock, sleep, restart and shutdown")
         self.allow_projection = QCheckBox("Display projection")
-        self.allow_input = QCheckBox("Control mouse and keyboard")
+        self.allow_input = QCheckBox("Control mouse, keyboard and windows")
         self.allow_clipboard = QCheckBox("Read and replace clipboard text")
         self.allow_routines = QCheckBox("Schedule workspace launches")
         self.allow_files = QCheckBox("Send files and read Outbox")
@@ -356,6 +359,10 @@ class NexusDesktop(QWidget):
             self.refresh_devices()
 
     def revoke_selected(self):
+        with self.approval_gate:
+            self._revoke_selected()
+
+    def _revoke_selected(self):
         item = self.device_list.currentItem()
         if item is None:
             return
@@ -497,6 +504,7 @@ class NexusDesktop(QWidget):
         environment = QProcessEnvironment.systemEnvironment()
 
         environment.insert("NEXUS_MANAGEMENT_TOKEN", self.management_token)
+        environment.insert("NEXUS_APPROVAL_GATE", self.approval_name)
 
         environment.insert("NEXUS_POWER", "1" if self.allow_power.isChecked() else "0")
         environment.insert("NEXUS_PROJECTION", "1" if self.allow_projection.isChecked() else "0")
@@ -646,6 +654,10 @@ class NexusDesktop(QWidget):
         self.clear_sharing()
 
     def toggle_sharing(self):
+        with self.approval_gate:
+            self._toggle_sharing()
+
+    def _toggle_sharing(self):
         if self.share_timer.isActive():
             self.stop_sharing()
             return
@@ -714,7 +726,8 @@ class NexusDesktop(QWidget):
         expiry.setSingleShot(True)
         expiry.timeout.connect(message.reject)
         expiry.start(item["seconds"] * 1000)
-        approved = message.exec() == QMessageBox.Yes
+        with self.approval_gate:
+            approved = message.exec() == QMessageBox.Yes
         expiry.stop()
         message.deleteLater()
         decision = urllib.request.Request(
@@ -777,7 +790,8 @@ class NexusDesktop(QWidget):
             )
             message.setDefaultButton(QMessageBox.StandardButton.No)
 
-            approved = message.exec() == QMessageBox.StandardButton.Yes
+            with self.approval_gate:
+                approved = message.exec() == QMessageBox.StandardButton.Yes
 
             payload = json.dumps(
                 {"request_id": device["request_id"], "approved": approved}

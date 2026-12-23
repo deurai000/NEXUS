@@ -99,7 +99,7 @@
 {% elif page == 'screens' %}
 <div id="screens"><section id="displays">{{heading('monitor','Displays')}}<div id="screensList">Detecting displays…</div><div id="brightness"></div></section><p>Change Windows projection mode</p><small id="controlStatus" role="status">Checking permissions…</small><div class="actions">{% for id,label in [('internal','PC only'),('duplicate','Duplicate'),('extend','Extend'),('external','Second only')] %}<button disabled data-mode="{{id}}">{{label}}</button>{% endfor %}</div><button id="refresh">Refresh displays</button></div>
 {% elif page == 'window' %}
-<div id="window"><p>Apply to the foreground window on your PC</p><div class="actions">{% for id in ['snap_left','snap_right','maximize','minimize','restore','move_left','move_right','desktop'] %}<button data-window="{{id}}">{{id|replace('_',' ')|title}}</button>{% endfor %}</div></div>
+<div id="window"><p>Apply to the foreground window on your PC</p><small role="status" data-access="input">Checking permissions…</small><div class="actions">{% for id in ['snap_left','snap_right','maximize','minimize','restore','move_left','move_right','desktop'] %}<button disabled data-window="{{id}}">{{id|replace('_',' ')|title}}</button>{% endfor %}</div></div>
 {% elif page == 'power' %}
 <div><section id="power"><p id="controlStatus" role="status">Checking permissions…</p><div class="powers">
 {% for id,ico,label in [('lock','lock','Lock PC'),('restart','rotate-cw','Restart'),('shutdown','power','Shut down'),('sleep','moon','Sleep')] %}
@@ -111,7 +111,7 @@
 <button>Search</button><button type="button" id="forget">Clear location</button></form>
 <p id="place" role="status"></p><div id="results"></div>
 <small>City searches and weather requests go to <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Your selection is saved on this device.</small>
-<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset when the desktop app exits.</small><p>Connected to {{host}} · NEXUS {{version}}</p><a href="/devices">Manage paired devices →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
+<h2>Access for paired devices</h2><p id="permissions"></p><small>Stop the server in NEXUS Control to change these permissions. They reset on exit unless you enable Remember permissions on restart.</small><p>Connected to {{host}} · NEXUS {{version}}</p><a href="/devices">View this device →</a><form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button>Sign out and unpair this device</button></form></div>
 {% endif %}
 </div>
 {% endif %}
