@@ -140,3 +140,12 @@ class PairingTests(unittest.TestCase):
         self.assertEqual(self.pair("status", request).json["status"], "invalid")
         self.assertEqual(self.pair("redeem", request).status_code, 403)
         self.assertEqual(len(auth.get_devices()), 1)
+
+    def test_host_can_require_read_only_at_pairing(self):
+        code = self.manager.generate("https://localhost")["token"]
+        pending = self.pair("request", {"token": code, "device_name": "Viewer"}).json
+        decision = dict(request_id=pending["request_id"], approved=True, read_only=True)
+        response = self.client.post("/api/local/pairing/decide", headers=self.host, json=decision)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.pair("redeem", {**pending, "read_only": False}).status_code, 200)
+        self.assertTrue(self.client.get("/api/tools/permissions", base_url="https://localhost").json["read_only"])

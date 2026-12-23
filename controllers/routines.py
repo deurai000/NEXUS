@@ -103,6 +103,9 @@ def valid_run(job):
     if not allowed():
         return False
     with database() as db:
+        device = db.execute("SELECT policy FROM devices WHERE id=?", (job["owner"],)).fetchone()
+        if not device or not all(auth.permits(dict(device), key) for key in ("apps", "routines")):
+            return False
         return db.execute("""SELECT 1 FROM routines r JOIN devices d ON r.owner=d.id
             WHERE r.id=? AND r.owner=? AND r.revision=? AND r.enabled=1 AND d.expires_at>?""",
             (job["id"],job["owner"],job["revision"],time.time())).fetchone() is not None
@@ -111,6 +114,10 @@ def valid_run(job):
 def execute(job, workspace):
     failures = []
     if not valid_run(job):
+        return "Cancelled"
+    owner = next((d for d in auth.get_devices() if d["id"] == job["owner"]), None)
+    if not owner or (workspace["volume"] is not None and not auth.permits(owner, "media")) or (
+            workspace["brightness"] is not None and not auth.permits(owner, "projection")):
         return "Cancelled"
     if workspace["volume"] is not None:
         try:

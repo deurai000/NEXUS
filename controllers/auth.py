@@ -9,6 +9,54 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "nexus.db"
 
 REMEMBER_DAYS = 30
+RIGHTS = {
+    "apps": "Launch apps and workspaces",
+    "media": "Control media and audio",
+    "projection": "Change displays and brightness",
+    "input": "Mouse, keyboard and windows",
+    "files": "Send and receive files",
+    "clipboard": "Read and write clipboard text",
+    "power": "PC power controls",
+    "screen": "View an approved screen share",
+    "routines": "Manage scheduled workspaces",
+    "uninstall": "Request app removal",
+}
+
+
+def permits(device, right):
+    policy = device.get("policy", "*")
+    return policy == "*" or right in policy.split(",")
+
+
+def record(conn, event, device_id=None, result=200):
+    conn.execute("INSERT INTO security_log(at,event,device,result) VALUES(?,?,?,?)",
+                 (int(time.time()), event, device_id, result))
+    conn.execute("DELETE FROM security_log WHERE id <= (SELECT max(id)-500 FROM security_log)")
+
+
+def audit(event, device_id=None, result=200):
+    with closing(sqlite3.connect(DB_PATH, timeout=1)) as conn, conn:
+        record(conn, event, device_id, result)
+
+
+def history():
+    with closing(sqlite3.connect(DB_PATH)) as conn:
+        return conn.execute("SELECT at,event,device,result FROM security_log ORDER BY id DESC LIMIT 100").fetchall()
+
+
+def set_access(device_id, rights, hours=None):
+    if not set(rights).issubset(RIGHTS) or hours not in (None, 1, 12, 24, 168):
+        raise ValueError("Invalid device settings.")
+    policy = ",".join(sorted(set(rights)))
+    now = int(time.time())
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+        updated = conn.execute("""UPDATE devices SET policy=?,
+            expires_at=min(expires_at,coalesce(?,expires_at)) WHERE id=? AND expires_at>?""",
+            (policy, now + hours * 3600 if hours else None, device_id, now))
+        if not updated.rowcount:
+            raise ValueError("Device expired or revoked.")
+        record(conn, "permissions changed" if policy else "read-only enabled", device_id)
+
 
 
 def initialize_database():
@@ -27,6 +75,10 @@ def initialize_database():
             )
         """)
 
+        if "policy" not in {row[1] for row in conn.execute("PRAGMA table_info(devices)")}:
+            conn.execute("ALTER TABLE devices ADD COLUMN policy TEXT NOT NULL DEFAULT '*'")
+        conn.execute("""CREATE TABLE IF NOT EXISTS security_log(
+            id INTEGER PRIMARY KEY, at INTEGER NOT NULL, event TEXT NOT NULL, device INTEGER, result INTEGER NOT NULL)""")
         conn.execute("DELETE FROM devices WHERE expires_at <= ?", (int(time.time()),))
 
 
@@ -34,7 +86,7 @@ def hash_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def authorize_device(device_name, remember=True):
+def authorize_device(device_name, remember=True, read_only=False):
     token = secrets.token_urlsafe(48)
     token_hash = hash_token(token)
 
@@ -52,13 +104,14 @@ def authorize_device(device_name, remember=True):
                 device_name,
                 created_at,
                 expires_at,
-                last_seen
+                last_seen, policy
             )
-            VALUES (?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?)
         """,
-            (token_hash, device_name, now, expires, now),
+            (token_hash, device_name, now, expires, now, "" if read_only else "*"),
         )
 
+        record(conn, "paired read-only" if read_only else "paired", conn.execute("SELECT last_insert_rowid()").fetchone()[0])
     return token
 
 
@@ -73,7 +126,7 @@ def validate_device(token):
 
         result = conn.execute(
             """
-            SELECT id, device_name, last_seen
+            SELECT id, device_name, last_seen, policy, expires_at
             FROM devices
             WHERE token_hash = ?
             AND expires_at > ?
@@ -84,7 +137,7 @@ def validate_device(token):
         if result is None:
             return None
 
-        device_id, device_name, last_seen = result
+        device_id, device_name, last_seen, policy, expiry = result
 
         # Avoid unnecessary database writes.
         if now - last_seen >= 60:
@@ -97,7 +150,7 @@ def validate_device(token):
                 (now, device_id),
             )
 
-    return {"id": device_id, "name": device_name}
+    return {"id": device_id, "name": device_name, "policy": policy, "expires_at": expiry}
 
 
 def revoke_token(token):
@@ -110,7 +163,8 @@ def revoke_token(token):
 
 def revoke_device(device_id):
     with closing(sqlite3.connect(DB_PATH)) as conn, conn:
-        conn.execute("DELETE FROM devices WHERE id = ?", (device_id,))
+        if conn.execute("DELETE FROM devices WHERE id = ?", (device_id,)).rowcount:
+            record(conn, "revoked", device_id)
 
 
 def get_devices():
@@ -123,6 +177,7 @@ def get_devices():
             """
             SELECT id,
                    device_name,
+                   policy,
                    created_at,
                    expires_at,
                    last_seen

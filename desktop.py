@@ -161,6 +161,11 @@ class NexusDesktop(QWidget):
         self.share_timer.timeout.connect(self.clear_sharing)
         overview.addWidget(self.share_button)
         overview.addStretch()
+        if auth.DB_PATH.is_file():
+            try:
+                auth.initialize_database()
+            except sqlite3.Error:
+                self.logs.appendPlainText("Unable to update the local device database.")
         self.active_ids = set()
         self.device_summary = QLabel()
         self.device_summary.setWordWrap(True)
@@ -171,6 +176,11 @@ class NexusDesktop(QWidget):
         refresh = QPushButton("Refresh")
         refresh.clicked.connect(self.refresh_devices)
         actions.addWidget(refresh)
+        self.access_button = QPushButton("Edit access")
+        self.access_button.setEnabled(False)
+        self.access_button.clicked.connect(self.edit_access)
+        self.device_list.currentRowChanged.connect(lambda row: self.access_button.setEnabled(row >= 0))
+        actions.addWidget(self.access_button)
         self.revoke = QPushButton("Revoke access")
         self.revoke.setEnabled(False)
         self.revoke.clicked.connect(self.revoke_selected)
@@ -179,6 +189,9 @@ class NexusDesktop(QWidget):
         devices.addLayout(actions)
         self.tabs.currentChanged.connect(self.tab_changed)
         activity.addWidget(self.logs)
+        audit = QPushButton("Security history")
+        audit.clicked.connect(self.show_history)
+        activity.addWidget(audit)
         clear = QPushButton("Clear activity")
         clear.clicked.connect(self.logs.clear)
         activity.addWidget(clear)
@@ -377,7 +390,8 @@ class NexusDesktop(QWidget):
             seen = datetime.fromtimestamp(row["last_seen"]).strftime("%Y-%m-%d %H:%M")
             name = " ".join(row["device_name"].split())
             state = "Active now" if row["id"] in self.active_ids else f"Last seen {seen}"
-            self.device_list.addItem(f"#{row['id']}   {state}   ·   {name}")
+            access = "Read-only · " if row["policy"] == "" else ""
+            self.device_list.addItem(f"#{row['id']}   {access}{state}   ·   {name}")
             item = self.device_list.item(self.device_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, row["id"])
             item.setToolTip(name)
@@ -389,6 +403,74 @@ class NexusDesktop(QWidget):
         self.active_ids = set(ids)
         if self.tabs.currentIndex() == 2 and self.isVisible():
             self.refresh_devices()
+
+    def show_history(self):
+        with self.approval_gate:
+            try:
+                events = auth.history() if auth.DB_PATH.exists() else []
+            except sqlite3.Error:
+                QMessageBox.warning(self, "Security history", "Start the updated server to initialize the log.")
+                return
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Security history · Last 100 events")
+            layout = QVBoxLayout(dialog)
+            view = QPlainTextEdit()
+            view.setReadOnly(True)
+            lines = []
+            for stamp, event, device, result in events:
+                when = datetime.fromtimestamp(stamp).strftime("%Y-%m-%d %H:%M:%S")
+                source = f"Device #{device}" if device else "—"
+                lines.append(f"{when}   {source}   {event}   {result}")
+            view.setPlainText(chr(10).join(lines) or "No security events yet.")
+            layout.addWidget(view)
+            dialog.resize(670, 400)
+            dialog.exec()
+            dialog.deleteLater()
+
+    def edit_access(self):
+        item = self.device_list.currentItem()
+        if not item:
+            return
+        device_id = item.data(Qt.ItemDataRole.UserRole)
+        with self.approval_gate:
+            try:
+                device = next((d for d in auth.get_devices() if d["id"] == device_id), None)
+                if device is None:
+                    self.refresh_devices()
+                    return
+                dialog = QDialog(self)
+                dialog.setWindowTitle(f"Access · Device #{device_id}")
+                layout = QVBoxLayout(dialog)
+                expiry = datetime.fromtimestamp(device["expires_at"]).strftime("%Y-%m-%d %H:%M")
+                summary = QLabel(f"Expires {expiry}. PC-wide restrictions still apply.")
+                summary.setWordWrap(True)
+                layout.addWidget(summary)
+                readonly = QCheckBox("Read-only · View status without PC control")
+                layout.addWidget(readonly)
+                boxes = {}
+                for key, label in auth.RIGHTS.items():
+                    box = QCheckBox(label)
+                    box.setChecked(auth.permits(device, key))
+                    readonly.toggled.connect(box.setDisabled)
+                    boxes[key] = box
+                    layout.addWidget(box)
+                readonly.setChecked(device["policy"] == "")
+                duration = QComboBox()
+                duration.addItem("Keep current expiry", None)
+                for hours in (1, 12, 24, 168):
+                    duration.addItem(f"Limit remaining access to {hours} h", hours)
+                layout.addWidget(duration)
+                save = QPushButton("Save access")
+                save.clicked.connect(dialog.accept)
+                layout.addWidget(save)
+                if dialog.exec() == QDialog.Accepted:
+                    grants = [] if readonly.isChecked() else [k for k, b in boxes.items() if b.isChecked()]
+                    auth.set_access(device_id, grants, duration.currentData())
+                    self.logs.appendPlainText(f"Access updated for device #{device_id}.")
+                    self.refresh_devices()
+                dialog.deleteLater()
+            except (ValueError, sqlite3.Error):
+                QMessageBox.warning(self, "Access", "Device unavailable. Refresh Devices and try again.")
 
     def revoke_selected(self):
         with self.approval_gate:
@@ -820,18 +902,20 @@ class NexusDesktop(QWidget):
             message.setTextFormat(Qt.TextFormat.PlainText)
             message.setText(
                 f"Device: {device['device_name']}\n\n"
-                "Allow this device to control your computer?"
+                "Allow this device to pair with your computer?"
             )
             message.setStandardButtons(
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
             )
             message.setDefaultButton(QMessageBox.StandardButton.No)
+            read_only = QCheckBox("Read-only · View status without PC control")
+            message.setCheckBox(read_only)
 
             with self.approval_gate:
                 approved = message.exec() == QMessageBox.StandardButton.Yes
 
             payload = json.dumps(
-                {"request_id": device["request_id"], "approved": approved}
+                {"request_id": device["request_id"], "approved": approved, "read_only": read_only.isChecked()}
             ).encode("utf-8")
 
             request = urllib.request.Request(

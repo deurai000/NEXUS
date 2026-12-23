@@ -47,6 +47,15 @@ Choose **Pair New Device** in Overview. Scan the QR code within two minutes, ent
 
 ### Device permissions
 
+Choose **Read-only** on the Windows pairing prompt to allow status viewing without control. For an existing device, open **Devices → Edit access** and select individual permissions or shorten its remaining access. Time limits never extend the current expiry. Revocation and access changes apply on the next request. A command already executing may finish.
+
+Existing pairings retain their access after upgrading. Unless you select Read-only, new pairings start with the existing PC-wide controls. Device permissions can restrict those controls further. Read-only devices may still see application names, playback information and system status. They cannot download files, read the clipboard, view the screen or control the PC.
+
+**Activity → Security history** shows the latest 100 of up to 500 local events. Records contain a time, operation, optional device number and result code. Repeated errors are sampled. The log is stored in the local database and can be changed by someone with access to that database. Pairing requests, app launches, workspace launches, power actions and removal requests have per-address limits. Wait a minute after a rate limit.
+
+The installer protects the session key using Windows user credentials. On first start it migrates a matching legacy key after verifying the protected copy. Keep the same Windows account and PC. For source installs, compare your existing local configuration with `config.example.py` to adopt protected storage.
+
+
 - **On your phone**, open Settings → View this device to review or remove your own authorization. Use **Devices** on Windows to revoke another phone or tablet.
 - **On Windows**, enable **Control mouse, keyboard and windows** before starting the server to use window commands. File sharing and clipboard access remain separate choices.
 - NEXUS pauses remote input during Windows approval prompts for pairing, screen sharing, device revocation and application removal. Complete the prompt using your PC, then retry the command.
@@ -140,7 +149,13 @@ Use the hostname in the pairing QR code. Each mode listens on port 8443 on its s
 - **Upgrade** by choosing **Quit NEXUS** in the system tray, then running the new setup executable. Setup checks the bundled runtime before replacing an existing installation. Use the same Windows account. No separate Python installation is required.
 - **Uninstall** from **Windows Settings → Apps → Installed apps → NEXUS**. Setup removes the bundled program, Start menu shortcut and matching Windows sign-in entry. Older releases need an upgrade to v3.3.0 or later to add this option.
 - **Data stays on this PC** in `%LOCALAPPDATA%\Programs\NEXUS\data`. Reinstalling reuses preferences, remembered permissions, authorized devices, DuckDNS credentials and transfer folders. Before giving away a PC, revoke devices and remove private data separately. Extra files outside this folder may be retained in a sibling `NEXUS.previous-*` directory.
-- **Verify a build** with `NEXUS-Setup-4.3.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+- **Verify a build** with `NEXUS-Setup-4.4.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+
+## Release integrity
+
+**v4.4.0 is unsigned.** Compare the installer SHA-256 with its GitHub release digest and check the source tag. A matching checksum alone cannot establish the identity of the publisher.
+
+For future signed builds, maintainers can use `Sign-Release.ps1` with the installer, certificate thumbprint and timestamp server. It requires a code-signing certificate in the current Windows user store. Run `Verify-Update.ps1` with the installer, independently obtained expected SHA-256 and trusted publisher certificate thumbprint. It checks the checksum, Windows signature, timestamp, publisher and product version without running the installer. It rejects unsigned releases including this one. Successful publisher signing and verification remain pending.
 
 ## Security and privacy
 
