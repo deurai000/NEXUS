@@ -1,14 +1,73 @@
-# NEXUS · Windows PC Controller
+<h1 align="center">NEXUS</h1>
 
-Use a phone or tablet as a touchpad, presentation remote, and system monitor for a nearby Windows PC. Pair once in a mobile browser, then switch between controls without installing a mobile app.
+<p align="center"><b>Your PC. Your devices. One control center.</b></p>
+<p align="center">Turn your phone or tablet into a wireless Windows PC controller.<br>Monitor performance, stream your desktop, transfer files and customize dashboards.<br>No mobile app installation required.</p>
+<p align="center"><a href="https://github.com/deurai000/NEXUS/releases/latest"><b>Download</b></a> · <a href="#quick-start"><b>Quick Start</b></a> · <a href="#features">Features</a> · <a href="#development">Development</a></p>
+<p align="center">
+<img src="https://img.shields.io/github/v/release/deurai000/NEXUS?label=Release" alt="Release">
+<img src="https://img.shields.io/badge/Platform-Windows-0078D4" alt="Windows">
+<img src="https://img.shields.io/badge/Python-3.13-3776AB" alt="Python">
+<img src="https://img.shields.io/badge/Backend-Flask-000000" alt="Flask">
+<img src="https://img.shields.io/badge/Desktop-PySide6-41CD52" alt="PySide6">
+<img src="https://img.shields.io/github/stars/deurai000/NEXUS" alt="Stars">
+</p>
 
-**Windows x64** · **Python 3.13** · **Flask** · **PySide6** · [Windows releases](https://github.com/deurai000/NEXUS/releases)
-
-| Navigation | Remote control | System monitor |
+| Navigation | Remote Control | System Monitor |
 | :---: | :---: | :---: |
-| ![NEXUS navigation menu on a phone](docs/home.png) | ![Touchpad, speed control and keyboard shortcuts](docs/remote.png) | ![CPU, GPU and memory graphs](docs/stats.png) |
+| ![Navigation](docs/home.png) | ![Remote](docs/remote.png) | ![Monitor](docs/stats.png) |
 
-*Mobile screenshots from an earlier build. Connection state, permissions, and performance readings are simulated.*
+*Screenshots from an earlier build using simulated system data.*
+
+## What is NEXUS?
+
+NEXUS connects a Windows desktop application to a browser-based controller. Use a phone or tablet as a wireless touchpad, system monitor, presentation remote, application launcher or personalized control panel. Connections use HTTPS, device pairing and configurable permissions.
+
+## Features
+
+| Category | Capabilities |
+|---|---|
+| Remote control | Touchpad, keyboard, scrolling and shortcuts |
+| Live Desktop | WebRTC streaming, monitor selection, adaptive quality and screenshots |
+| Dashboards | Custom pages, themes, widgets, reorder and JSON import/export |
+| Monitoring | CPU, GPU, RAM, storage, network, battery and supported temperatures |
+| Applications | Discovery, favorites and multi-app workspaces |
+| Presentation | Slide navigation and timer |
+| Media and displays | Playback, volume, audio output, brightness and projection |
+| Files and clipboard | Permission-controlled file transfer and text sharing |
+| PC controls | Window management, lock, sleep, restart and shutdown |
+| Connectivity | Local discovery, DuckDNS HTTPS and Tailscale |
+| Security | QR pairing, local approval, device permissions, expiry and revocation |
+
+## Quick Start
+
+1. Download the Windows x64 installer from [Releases](https://github.com/deurai000/NEXUS/releases). If unavailable, see [Run from source](#run-from-source).
+2. Open NEXUS and configure DuckDNS HTTPS or select another [connection mode](#connection-modes).
+3. Start the server, select **Pair New Device**, scan the QR code and approve the request on Windows.
+4. Open the controller in your browser and customize your dashboard.
+
+> The v5.1.0 installer is unsigned. Verify the release checksum and source tag. Physical-device and end-to-end network testing remain pending.
+
+## Platform Support
+
+Windows x64 is the supported host. Phones, tablets and computers can use compatible browsers, subject to certificate trust and network access. Linux, macOS and Windows ARM64 host support are not currently documented.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Phone or tablet browser] -->|HTTPS| B[Caddy]
+    B --> C[Waitress and Flask]
+    C --> D[Windows controllers]
+    C --> E[Device authorization and local storage]
+    F[PySide6 control center] --> C
+    D --> G[Windows OS]
+    A <-. WebRTC video .-> D
+```
+
+## User Guide
+
+<details>
+<summary>Expand detailed operating instructions, connection setup and security guidance</summary>
 
 ## Custom dashboards
 
@@ -179,6 +238,11 @@ Treat a paired device as a remote control for your signed-in Windows session. So
 - **Review removal requests on Windows.** App removal requires local approval within 90 seconds. Remote input pauses during review. Decline unexpected requests. Uninstalling may remove app data or affect other apps in the same package.
 - **Weather is optional.** Choosing a city enables weather requests to [Open-Meteo](https://open-meteo.com/).
 
+
+</details>
+
+## Development
+
 ## Run from source
 
 Install Python 3.13 on Windows x64. Place a Windows amd64 Caddy build containing the [DuckDNS module](https://github.com/caddy-dns/duckdns) at `data/caddy-duckdns.exe` in the cloned repository. Run the following in PowerShell from the repository root.
@@ -238,3 +302,33 @@ Automated checks cover connection selection, discovery, authorization and privat
 - **Port 5000 is busy or an older version opens?** Quit NEXUS from the system tray, then launch a single copy and check its version.
 - **An app is missing?** Select **Refresh** in Applications. Portable apps and shortcuts with custom arguments may require manual launch.
 - **A control is disabled?** Check permissions in the Windows controller. A pending app removal request also pauses remote input.
+
+
+## Development Roadmap
+
+Proposed improvements, not currently available features:
+
+- [ ] Expanded dashboard widgets and advanced layout editor
+- [ ] AI coding session and GitHub activity monitoring
+- [ ] Macros and automation rules
+- [ ] USB connectivity
+- [ ] Smart home integrations
+- [ ] Wake-on-LAN
+- [ ] Native mobile companions
+- [ ] Linux and macOS host support
+- [ ] Signed Windows installers
+- [ ] Expanded physical-device testing
+
+## Contributing
+
+Report bugs or suggest features through [Issues](https://github.com/deurai000/NEXUS/issues). Include your NEXUS version, Windows version, browser and connection mode. Remove private credentials and pairing tokens from logs.
+
+## Star History
+
+<a href="https://www.star-history.com/#deurai000/NEXUS&Date"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=deurai000/NEXUS&type=Date&theme=dark"><img alt="NEXUS star history" src="https://api.star-history.com/svg?repos=deurai000/NEXUS&type=Date"></picture></a>
+
+## Author
+
+**Samir Rai** · [GitHub](https://github.com/deurai000) · [LinkedIn](https://www.linkedin.com/in/samir-rai-0b22ab363/)
+
+<p align="center"><b>NEXUS</b><br>Your PC. Your devices. One control center.</p>
