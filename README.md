@@ -106,12 +106,19 @@ Use a trusted local network. Both devices need to reach each other. The standard
 
 Closing the desktop window leaves NEXUS in the system tray. Use **Quit NEXUS** to exit. Starting the server at Windows sign-in is optional.
 
+## Upgrade or uninstall on Windows
+
+- **Upgrade** by choosing **Quit NEXUS** in the system tray, then running the new setup executable. Setup checks the bundled runtime before replacing an existing installation. Use the same Windows account. No separate Python installation is required.
+- **Uninstall** from **Windows Settings → Apps → Installed apps → NEXUS**. Setup removes the bundled program, Start menu shortcut and matching Windows sign-in entry. Older releases need an upgrade to v3.3.0 or later to add this option.
+- **Data stays on this PC** in `%LOCALAPPDATA%\Programs\NEXUS\data`. Reinstalling reuses preferences, remembered permissions, authorized devices, DuckDNS credentials and transfer folders. Before giving away a PC, revoke devices and remove private data separately. Extra files outside this folder may be retained in a sibling `NEXUS.previous-*` directory.
+- **Verify a build** with `NEXUS-Setup-3.3.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+
 ## Security and privacy
 
 Treat a paired device as a remote control for your signed-in Windows session. Someone using it could interact with open applications and interrupt work.
 
 - **Keep access local.** Leave router port forwarding disabled. DuckDNS publishes the PC's local IP address in DNS. Never proceed through a certificate warning.
-- **Protect pairing details.** Keep QR codes, tokens, and the local `data/` directory private. Review paired devices in **Settings** and revoke access for lost or unused devices.
+- **Protect pairing details.** Keep QR codes, tokens, and the local `data/` directory private. Review paired devices in **Devices** and revoke access for lost or unused devices.
 - **Limit permissions.** Stop the server before changing remote input, file transfer, or clipboard permissions. Enable only what you need, then restart the server. These permissions apply to all paired devices and reset when NEXUS quits unless you opt to remember them.
 - **Review removal requests on Windows.** App removal requires local approval within 90 seconds. Remote input pauses during review. Decline unexpected requests. Uninstalling may remove app data or affect other apps in the same package.
 - **Weather is optional.** Choosing a city enables weather requests to [Open-Meteo](https://open-meteo.com/).

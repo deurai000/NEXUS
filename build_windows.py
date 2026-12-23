@@ -67,7 +67,16 @@ with zipfile.ZipFile(out/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel=4)
 metadata = out / "Version.cs"
 metadata.write_text(f'[assembly: System.Reflection.AssemblyVersion("{VERSION}.0")]\n', encoding="utf-8")
 compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-subprocess.run([str(compiler), '/nologo', '/target:winexe','/platform:x64',
-                '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',
-                '/resource:payload.zip,payload',f'/out:NEXUS-Setup-{VERSION}.exe', str(metadata),
-                str(root/'Setup.cs')],cwd=out,check=True)
+# Both binaries carry an exact list of packaged files for conservative cleanup.
+with zipfile.ZipFile(out/'payload.zip', 'a', zipfile.ZIP_DEFLATED) as z:
+    names = [name.replace('/', chr(92)) for name in z.namelist()]
+    names.extend(['Uninstall-NEXUS.exe', '.nexus-retained'])
+    (out/'files.txt').write_text(chr(10).join(names), encoding='utf-8')
+    common = [str(compiler), '/nologo', '/target:winexe', '/platform:x64',
+              '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
+              '/resource:files.txt,files']
+    sources = [str(metadata), str(root/'Setup.cs')]
+    subprocess.run(common + ['/define:UNINSTALL', '/out:Uninstall-NEXUS.exe'] + sources, cwd=out, check=True)
+    z.write(out/'Uninstall-NEXUS.exe', 'Uninstall-NEXUS.exe')
+subprocess.run(common + ['/resource:payload.zip,payload', f'/out:NEXUS-Setup-{VERSION}.exe'] + sources,
+               cwd=out, check=True)
