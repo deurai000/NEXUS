@@ -140,6 +140,22 @@ class DesktopTests(unittest.TestCase):
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication([])
 
+    def test_manual_retry_cancels_scheduled_restart(self):
+        w = self.window()
+        w.server_stopped(75)
+        self.assertFalse(w.retry_now.isHidden())
+        self.assertTrue(w.retry.isActive())
+        with patch("desktop.trusted.hostname", return_value=None), patch.object(w.server, "start") as start:
+            w.retry_now.click()
+            start.assert_called_once()
+        self.assertTrue(w.retry_now.isHidden())
+        self.assertFalse(w.retry.isActive())
+        w.server_stopped(75)
+        w.stop_server()
+        self.assertTrue(w.retry_now.isHidden())
+        self.assertFalse(w.retry.isActive())
+        self.assertTrue(w.start_button.isEnabled())
+
     def test_retry_and_stop(self):
         w = NexusDesktop()
         w.server_started()

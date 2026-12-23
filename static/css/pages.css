@@ -324,3 +324,30 @@ summary {
     grid-column: auto;
   }
 }
+
+/* Keep recovery reachable on short screens and phones with a display cutout. */
+#sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-left: max(16px, env(safe-area-inset-left));
+}
+#sidebar > * { flex-shrink: 0; }
+header { padding-inline: max(var(--edge), env(safe-area-inset-left)) max(var(--edge), env(safe-area-inset-right)); }
+header h1 { min-width: 0; overflow-wrap: anywhere; }
+header #offline {
+  flex: none;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #885238;
+  border-radius: 14px;
+  background: #39271f;
+  font-size: 14px;
+}
+header #offline[hidden] { display: none; }
+@media (max-width: 480px) {
+  header:has(#offline:not([hidden])) { gap: 8px; }
+  header:has(#offline:not([hidden])) h1 { font-size: 16px; }
+  #menu { flex-shrink: 0; }
+  #pages :is(input, select, textarea) { font-size: max(16px, 1em); }
+}

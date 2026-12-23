@@ -126,7 +126,7 @@ Use the hostname in the pairing QR code. Both HTTPS modes listen on port 8443 on
 - **Upgrade** by choosing **Quit NEXUS** in the system tray, then running the new setup executable. Setup checks the bundled runtime before replacing an existing installation. Use the same Windows account. No separate Python installation is required.
 - **Uninstall** from **Windows Settings → Apps → Installed apps → NEXUS**. Setup removes the bundled program, Start menu shortcut and matching Windows sign-in entry. Older releases need an upgrade to v3.3.0 or later to add this option.
 - **Data stays on this PC** in `%LOCALAPPDATA%\Programs\NEXUS\data`. Reinstalling reuses preferences, remembered permissions, authorized devices, DuckDNS credentials and transfer folders. Before giving away a PC, revoke devices and remove private data separately. Extra files outside this folder may be retained in a sibling `NEXUS.previous-*` directory.
-- **Verify a build** with `NEXUS-Setup-4.1.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+- **Verify a build** with `NEXUS-Setup-4.2.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
 
 ## Security and privacy
 
@@ -179,6 +179,13 @@ The mobile browser connects over HTTPS to Caddy. Caddy forwards requests to Wait
 | [Controllers](controllers/) | Pairing, device authorization, and Windows integrations |
 | [Templates](templates/) and [static assets](static/) | Browser interface, touch gestures, and charts |
 | [Tests](tests/) | Pairing, permission checks, file transfers, and controller behavior |
+
+## v4.2.0 stability baseline
+
+- **Connection recovery** runs automatically. Choose **Retry now** on the phone or in NEXUS Control to check again sooner. On Windows, **Stop Server** cancels a scheduled restart.
+- **Applications** retries a failed list read when connectivity returns. It does not replay launch commands. Repeated taps on the same app within 750 milliseconds count as one launch.
+- **Regression checks** use `python -m unittest discover -s tests` and `node --test tests/*.test.js` in a disposable Windows checkout with the project dependencies and example configuration. Installer verification uses temporary folders and registry entries.
+- **Known limits** include an unsigned installer and browser checks using simulated devices. Real phone and tablet checks, live DuckDNS certificate issuance and a clean Windows installation are still pending. For a device check, pair over HTTPS, launch an app, disconnect and restore Wi-Fi, then verify that the app does not launch twice and the controller reconnects. Confirm touch input and file sharing only with the relevant Windows permissions enabled.
 
 ## Troubleshooting
 
