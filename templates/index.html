@@ -28,7 +28,7 @@
 </aside>
 <div id="shade" hidden></div>
 <main>
-<header>{{tool('menu','Navigation','id="menu" aria-controls="sidebar" aria-expanded="false"')}}<h1>{{pages[page][2]}}</h1><small id="offline" hidden>Reconnecting…</small></header>
+<header>{{tool('menu','Navigation','id="menu" aria-controls="sidebar" aria-expanded="false"')}}<h1>{{pages[page][2]}}</h1><button type="button" id="offline" hidden aria-label="Connection lost. Retry now">Retry now</button></header>
 {% if page == 'home' %}
 <div id="home">
   <time id="clock"></time>

@@ -250,6 +250,7 @@ async function command(path, fields) {
 for (const b of all("[data-window]"))
   b.onclick = () => command("windows/control", { action: b.dataset.window });
 if (page === "screens" || page === "power") setupPCControls();
+let connectionGeneration = 0;
 let timer,
   pending = false,
   pollAgain = false,
@@ -285,10 +286,13 @@ async function poll() {
     return;
   }
   pending = true;
+  const generation = connectionGeneration;
+  $("#offline").disabled = true;
+  $("#offline").textContent = "Checking…";
   try {
     if (page === "stats") await system();
     else await api("connection");
-    if (navigator.onLine === false) throw Error("Offline");
+    if (generation !== connectionGeneration || navigator.onLine === false) throw Error("Offline");
     failures = 0;
     setConnection(true);
     if (page === "audio") await readAudio();
@@ -297,6 +301,8 @@ async function poll() {
     setConnection(false);
   } finally {
     pending = false;
+    $("#offline").disabled = false;
+    $("#offline").textContent = "Retry now";
     const delay = disconnected
       ? Math.min(1000 * 2 ** Math.min(failures, 4), 15000)
       : interval;
@@ -304,7 +310,11 @@ async function poll() {
     pollAgain = false;
   }
 }
-window.addEventListener("offline", () => setConnection(false));
+$("#offline").onclick = poll;
+window.addEventListener("offline", () => {
+  connectionGeneration++;
+  setConnection(false);
+});
 window.addEventListener("online", poll);
 document.addEventListener("visibilitychange", poll);
 window.addEventListener("pageshow", poll);

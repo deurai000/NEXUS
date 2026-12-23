@@ -16,6 +16,17 @@ import app
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_controller_pages_have_recovery_and_release_version(self):
+        from controllers.version import VERSION
+        client = app.app.test_client()
+        with patch.object(app, "authenticated", return_value=True):
+            for path, _, _ in app.PAGES.values():
+                with self.subTest(path=path):
+                    html = client.get(path).get_data(as_text=True)
+                    self.assertEqual(html.count('id="offline"'), 1)
+                    self.assertIn('aria-label="Connection lost. Retry now"', html)
+            self.assertIn("NEXUS " + VERSION, client.get("/settings").get_data(as_text=True))
+
     def test_page_access(self):
         client = app.app.test_client()
         with patch.object(app, "authenticated", return_value=False):

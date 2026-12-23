@@ -2,7 +2,10 @@
 async function loadAppCatalog(render) {
   const refresh = $("#scanApps");
   const status = $("#catalogStatus");
+  let failed = false, retryWhenReady = false, loading = false;
   async function load(rescan) {
+    if (loading) return;
+    loading = true;
     refresh.disabled = true;
     status.hidden = false;
     status.textContent = "Finding apps on your PC…";
@@ -10,22 +13,25 @@ async function loadAppCatalog(render) {
       const data = await api("applications", rescan ? {} : undefined);
       refresh.hidden = page === "spaces" && !data.limited;
       render(data.apps, data.limited, data.removable || []);
+      failed = false;
     } catch (error) {
+      failed = true;
       refresh.hidden = false;
       status.textContent =
         "Couldn't load applications. Check your connection and retry.";
       console.error(error);
     } finally {
       refresh.disabled = false;
+      loading = false;
+      const retry = failed && retryWhenReady;
+      retryWhenReady = false;
+      if (retry) await load(false);
     }
   }
   refresh.onclick = () => load(true);
   window.addEventListener("nexus-reconnected", () => {
-    if (
-      !refresh.disabled &&
-      !document.querySelector(".app-launch, #appChoices label")
-    )
-      load(false);
+    if (loading) retryWhenReady = true;
+    else if (failed && !refresh.disabled) load(false);
   });
   await load(false);
 }
@@ -164,6 +170,7 @@ function setupApplications(read, store) {
     const groups = [$("#pinned"), $("#installed"), $("#web")];
     for (const group of groups) group.replaceChildren();
     const tiles = new Map();
+    const lastLaunch = new Map();
     const available = new Set(apps.map((app) => app.id));
     if (!limited) {
       favorites = new Set(
@@ -277,6 +284,9 @@ function setupApplications(read, store) {
           return;
         }
         if (editing) return toggle(app.id);
+        const now = performance.now();
+        if (tile.disabled || now - (lastLaunch.get(app.id) ?? -Infinity) < 750) return;
+        lastLaunch.set(app.id, now);
         tile.disabled = true;
         try {
           await command("launch", { app_id: app.id });

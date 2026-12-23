@@ -112,6 +112,10 @@ class NexusDesktop(QWidget):
         layout.addWidget(self.status)
         controls = QHBoxLayout()
         controls.addWidget(self.start_button)
+        self.retry_now = QPushButton("Retry now")
+        self.retry_now.hide()
+        self.retry_now.clicked.connect(self.resume_server)
+        controls.addWidget(self.retry_now)
         controls.addWidget(self.stop_button)
         layout.addLayout(controls)
         self.tabs = QTabWidget()
@@ -404,6 +408,7 @@ class NexusDesktop(QWidget):
 
     def quit_app(self):
         self.quitting = True
+        self.retry_now.hide()
         self.retry.stop()
         if self.close():
             QApplication.quit()
@@ -472,6 +477,7 @@ class NexusDesktop(QWidget):
     def start_server(self):
         if self.quitting or self.server.state() != QProcess.ProcessState.NotRunning:
             return
+        self.retry_now.hide()
         self.retry.stop()
         self.stopping = False
         try:
@@ -644,7 +650,7 @@ class NexusDesktop(QWidget):
         self.share_button.setText("Share Screen")
         self.share_button.setStyleSheet("")
         self.stop_share_action.setVisible(False)
-        self.tray.setToolTip("NEXUS · Server Offline")
+        self.tray.setToolTip(f"NEXUS · {self.status.text()}")
 
     def stop_sharing(self):
         try:
@@ -822,6 +828,7 @@ class NexusDesktop(QWidget):
 
     def stop_server(self):
         self.stopping = True
+        self.retry_now.hide()
         self.retry.stop()
         self.retry_delay = self.saved["retry"] * 1000
         self.set_status("Stopping Server...")
@@ -843,13 +850,17 @@ class NexusDesktop(QWidget):
         self.share_button.setEnabled(False)
         self.clear_sharing()
         if code == 75 and not self.quitting and not self.stopping:
-            self.set_status("Network unavailable · reconnecting")
+            self.set_status(f"Network unavailable · retry in {self.retry_delay // 1000}s")
+            self.status.setStyleSheet("background-color: #111827; padding: 3px; color: #f59e0b;")
+            self.start_button.setEnabled(False)
+            self.retry_now.show()
             self.pair_button.setEnabled(False)
             self.stop_button.setEnabled(True)
             self.logs.appendPlainText(f"Retrying in {self.retry_delay // 1000}s…")
             self.retry.start(self.retry_delay)
             self.retry_delay = min(15000, self.retry_delay * 2)
             return
+        self.retry_now.hide()
         self.stopping = False
         self.remember.setEnabled(True)
         self.allow_power.setEnabled(True)

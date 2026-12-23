@@ -129,3 +129,14 @@ class PairingTests(unittest.TestCase):
             self.authorize()
             for path in paths:
                 self.assertEqual(self.client.post(path, headers=headers).status_code, 403)
+
+    def test_pairing_recovery_after_lost_status_response(self):
+        code = self.manager.generate("https://localhost")["token"]
+        request = self.pair("request", {"token": code, "device_name": "Tablet"}).json
+        self.assertTrue(self.manager.decide(request["request_id"], True))
+        self.pair("status", request)
+        self.assertEqual(self.pair("status", request).json["status"], "approved")
+        self.assertEqual(self.pair("redeem", request).status_code, 200)
+        self.assertEqual(self.pair("status", request).json["status"], "invalid")
+        self.assertEqual(self.pair("redeem", request).status_code, 403)
+        self.assertEqual(len(auth.get_devices()), 1)
