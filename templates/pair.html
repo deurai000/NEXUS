@@ -85,7 +85,7 @@
 
         <h2>Pair New Device</h2>
 
-        <p>Connect this device to your NEXUS computer.</p>
+        <p>Confirm this address on your PC</p><p id="pairHost" style="overflow-wrap:anywhere"></p>
 
         <input
             type="text"
@@ -115,6 +115,10 @@
     const button = document.getElementById("pair-button");
     const deviceInput = document.getElementById("device-name");
 
+    document.getElementById("pairHost").textContent = location.host;
+    deviceInput.value = /iPhone/.test(navigator.userAgent) ? "iPhone"
+        : /iPad/.test(navigator.userAgent) ? "iPad"
+        : /Android/.test(navigator.userAgent) ? "Android device" : "My browser";
     class ConnectionError extends Error {}
 
     async function postJSON(url, data, timeout = 10000) {

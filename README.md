@@ -33,7 +33,7 @@ Start or stop the server from any tab or right-click the NEXUS tray icon. Hover 
 
 ## Desktop settings
 
-Open **Settings** to configure DuckDNS HTTPS, Windows sign-in, automatic server startup with DuckDNS, the first network retry delay, light or dark appearance and the number of lines kept in Activity. Activity messages stay in memory. Windows sign-in is a separate Windows setting.
+Open **Settings** to configure DuckDNS HTTPS, Windows sign-in, automatic server startup, connection mode, the first network retry delay, light or dark appearance and the number of lines kept in Activity. Activity messages stay in memory. Windows sign-in is a separate Windows setting.
 
 In **Permissions**, enable **Remember permissions on restart** only if you want the selected controls available to all paired devices on future launches. Turning this off removes saved grants immediately and keeps the current choices until you quit.
 
@@ -104,7 +104,7 @@ Open **Media** to play or pause, skip tracks, stop playback, adjust volume, mute
 
 ## Connect your first device
 
-Use a trusted local network. Both devices need to reach each other. The standard setup uses DuckDNS and Caddy for HTTPS and requires internet access for DNS and certificate setup.
+Both devices need to reach each other. For a phone browser without a local certificate, the DuckDNS setup below requires internet access for DNS and certificate setup. See [Connection modes](#connection-modes) for alternatives.
 
 1. On Windows x64, check [Releases](https://github.com/deurai000/NEXUS/releases) for a NEXUS setup executable. Installers include Python and are **unsigned**. If a release only contains source files, follow [Run from source](#run-from-source).
 2. Open **NEXUS** from Start. Choose **Settings → Configure DuckDNS HTTPS** and supply your own DuckDNS hostname and token.
@@ -113,12 +113,26 @@ Use a trusted local network. Both devices need to reach each other. The standard
 
 Closing the desktop window leaves NEXUS in the system tray. Use **Quit NEXUS** to exit. Starting the server at Windows sign-in is optional.
 
+## Connection modes
+
+Stop the server, open **Settings → Connection** on Windows, choose a mode and restart. Use the new pairing QR code if the hostname changes. NEXUS keeps each hostname's browser authorization separate.
+
+| Mode | When to use it |
+| --- | --- |
+| Automatic | Keeps the previous setup. Uses DuckDNS when configured or `nexus.local` otherwise. |
+| Local discovery | For multiple PCs on one trusted LAN. Each PC advertises a name derived from its Windows computer name. Choose distinct computer names. The browser must resolve local names and trust each PC's Caddy root. |
+| Tailscale | For private access on a tailnet. Requires Tailscale on Windows and the controller device. NEXUS listens only on the PC's Tailscale IPv4 address in this mode. |
+
+For Tailscale, connect both devices, enable MagicDNS and HTTPS certificates, then allow access to the PC on TCP port 8443 in your tailnet policy. The standard Windows installation is detected under Program Files. [Tailscale HTTPS](https://tailscale.com/kb/1153/enabling-https) publishes the device hostname in public certificate logs. [Caddy obtains the certificate from Tailscale](https://tailscale.com/kb/1190/caddy-certificates). NEXUS does not enable Funnel or router port forwarding. Pairing, Windows approval and permissions still apply.
+
+Open **My PCs** on a paired controller to check the current PC's response time, save a dashboard address or open another PC. Nearby results require Local discovery on both PCs and multicast DNS on the LAN. Verify the displayed address on the target PC before pairing. Saved links are local to this browser and site. Removing a link does not revoke authorization.
+
 ## HTTPS and local networking
 
-Use the hostname in the pairing QR code. Both HTTPS modes listen on port 8443 on the selected private IPv4 address. The Flask backend stays on `127.0.0.1:5000`. Keep router port forwarding disabled. NEXUS does not change router settings.
+Use the hostname in the pairing QR code. Each mode listens on port 8443 on its selected IPv4 address. The Flask backend stays on `127.0.0.1:5000`. Keep router port forwarding disabled. NEXUS does not change router settings.
 
 - **DuckDNS** requires the hostname to resolve only to the selected PC address. If startup fails, check for stale A or AAAA records, router DNS filtering and the PC clock.
-- **Local mode** uses `https://nexus.local:8443/` and local discovery on the selected interface. It requires a device that already trusts this PC's Caddy certificate authority. Direct IP URLs are no longer offered. Setup does not add a trusted root. If the browser shows a certificate warning, stop and use the DuckDNS setup above.
+- **Automatic without DuckDNS** uses `https://nexus.local:8443/` and local discovery on the selected interface. It requires a device that already trusts this PC's Caddy certificate authority. Direct IP URLs are no longer offered. Setup does not add a trusted root. If the browser shows a certificate warning, stop and use the DuckDNS setup above.
 - **Server Online** means the PC verified the certificate chain and hostname at startup. Each phone or tablet must also trust the certificate. A private address alone does not establish that a network is safe.
 
 ## Upgrade or uninstall on Windows
@@ -126,7 +140,7 @@ Use the hostname in the pairing QR code. Both HTTPS modes listen on port 8443 on
 - **Upgrade** by choosing **Quit NEXUS** in the system tray, then running the new setup executable. Setup checks the bundled runtime before replacing an existing installation. Use the same Windows account. No separate Python installation is required.
 - **Uninstall** from **Windows Settings → Apps → Installed apps → NEXUS**. Setup removes the bundled program, Start menu shortcut and matching Windows sign-in entry. Older releases need an upgrade to v3.3.0 or later to add this option.
 - **Data stays on this PC** in `%LOCALAPPDATA%\Programs\NEXUS\data`. Reinstalling reuses preferences, remembered permissions, authorized devices, DuckDNS credentials and transfer folders. Before giving away a PC, revoke devices and remove private data separately. Extra files outside this folder may be retained in a sibling `NEXUS.previous-*` directory.
-- **Verify a build** with `NEXUS-Setup-4.2.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+- **Verify a build** with `NEXUS-Setup-4.3.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
 
 ## Security and privacy
 
@@ -179,6 +193,10 @@ The mobile browser connects over HTTPS to Caddy. Caddy forwards requests to Wait
 | [Controllers](controllers/) | Pairing, device authorization, and Windows integrations |
 | [Templates](templates/) and [static assets](static/) | Browser interface, touch gestures, and charts |
 | [Tests](tests/) | Pairing, permission checks, file transfers, and controller behavior |
+
+## v4.3.0 verification
+
+Automated checks cover connection selection, discovery, authorization and private routing. Simulated PCs discovered one another on loopback. Chrome checks used simulated responses. Real LAN changes, phone and tablet pairing, live DuckDNS issuance and end-to-end Tailscale access still need hardware testing.
 
 ## v4.2.0 stability baseline
 

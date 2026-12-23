@@ -29,6 +29,20 @@ class DesktopTests(unittest.TestCase):
         self.addCleanup(w.hide)
         return w
 
+    def test_local_mode_survives_restart(self):
+        w = self.window()
+        w.connection.setCurrentIndex(w.connection.findData("lan"))
+        w.choose_connection()
+        restored = self.window()
+        self.assertEqual(restored.connection.currentData(), "lan")
+        self.assertTrue(restored.dns_button.isHidden())
+        with patch("desktop.trusted.hostname", side_effect=AssertionError), patch.object(restored.server, "start"):
+            restored.start_server()
+            self.assertFalse(restored.connection.isEnabled())
+            self.assertEqual(restored.server.processEnvironment().value("NEXUS_CONNECTION"), "lan")
+            restored.server_stopped()
+            self.assertTrue(restored.connection.isEnabled())
+
     def test_preferences_survive_reopen(self):
         w = self.window()
         w.theme.setCurrentText("Light")

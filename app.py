@@ -36,7 +36,8 @@ from controllers.auth import (
 from controllers.display import change_display_mode, get_display_status
 from controllers.media import control_media, get_audio_status
 from controllers.playback import playback_status
-from controllers.network import get_network_info
+from controllers.network import get_network_info, mode, local_name
+from controllers.discovery import LocalPCs
 from controllers.pairing import PairingManager
 from controllers.system import get_system_stats
 from controllers.version import VERSION
@@ -53,6 +54,7 @@ initialize_database()
 app = Flask(__name__)
 configure_errors(app)
 pairing_manager = PairingManager()
+local_pcs = LocalPCs()
 MANAGEMENT_TOKEN = os.environ.pop("NEXUS_MANAGEMENT_TOKEN", "")
 approval_gate = ApprovalGate(os.environ.pop("NEXUS_APPROVAL_GATE", None))
 app.secret_key = config.SECRET_KEY
@@ -148,6 +150,7 @@ PAGES = {
     "window": ("/windows", "panels-top-left", "Windows"),
     "spaces": ("/workspaces", "layers", "Workspaces"),
     "power": ("/power", "power", "PC Controls"),
+    "computers": ("/computers", "monitor", "My PCs"),
     "settings": ("/settings", "settings", "Settings"),
 }
 
@@ -172,6 +175,13 @@ def connection():
 
 # Device pairing replaces the traditional password login.
 # Authorization still relies on a revocable, securely stored device token.
+@app.get("/api/computers")
+def computers_status():
+    if not authenticated():
+        abort(401)
+    return jsonify(mode=mode(), nearby=local_pcs.hosts() if mode() == "lan" else [])
+
+
 @app.get("/login")
 def login():
     return redirect(url_for("home") if authenticated() else url_for("pairing_page"))
@@ -666,6 +676,8 @@ def decide_pairing_request():
 def generate_pairing():
     require_local_management()
 
+    if os.environ.get("NEXUS_ACTIVE_URL"):
+        return jsonify(pairing_manager.generate(os.environ["NEXUS_ACTIVE_URL"]))
     network = get_network_info()
 
     if not network["ip"]:
@@ -696,6 +708,10 @@ if __name__ == "__main__":
     print("Access NEXUS through Caddy HTTPS.")
     print("Press Ctrl+C to stop the server.")
 
+    if mode() == "lan":
+        import atexit
+        local_pcs.start(os.environ["NEXUS_LAN_IP"], local_name())
+        atexit.register(local_pcs.stop)
     routines.start()
     serve(
         app,

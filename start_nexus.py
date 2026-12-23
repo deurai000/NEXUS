@@ -12,7 +12,7 @@ import win32job
 from controllers import trusted
 from controllers.foundation import load_settings
 from controllers.discovery import NexusDiscovery
-from controllers.network import get_network_info
+from controllers.network import get_network_info, mode
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -72,7 +72,7 @@ def configure_caddy():
     if not ip:
         raise ConnectionError("No network connection detected.")
 
-    config = trusted.caddy_config(ip)
+    config = trusted.caddy_config(ip, network["host"] if mode() == "tailscale" else None)
 
     caddyfile = BASE_DIR / "Caddyfile"
 
@@ -133,7 +133,7 @@ def start_nexus():
         print("Checking NEXUS requirements...", flush=True)
 
         load_settings()
-        secure = trusted.hostname()
+        secure = trusted.hostname() if mode() == "auto" else None
         caddy = str(trusted.CADDY) if secure or trusted.CADDY.is_file() else shutil.which("caddy")
         if secure and not trusted.CADDY.is_file():
             raise RuntimeError("DuckDNS Caddy build missing in data/.")
@@ -155,7 +155,8 @@ def start_nexus():
 
         backend = subprocess.Popen(
             [sys.executable, "-u", "app.py"], cwd=BASE_DIR,
-            env={**os.environ, "NEXUS_SERVER_JOB": "1"},
+            env={**os.environ, "NEXUS_SERVER_JOB": "1", "NEXUS_ACTIVE_URL": network["url"],
+                 "NEXUS_LAN_IP": network["ip"]},
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
 
@@ -172,8 +173,9 @@ def start_nexus():
             stderr=subprocess.DEVNULL if secure else None,
         )
 
-        trusted.wait_trusted(proxy, network["ip"])
-        if not secure:
+        tail = network["host"] if mode() == "tailscale" else None
+        trusted.wait_trusted(proxy, network["ip"], tail)
+        if not secure and mode() == "auto":
             discovery = NexusDiscovery()
             discovery.start(network["ip"])
 
@@ -189,7 +191,8 @@ def start_nexus():
 
         while True:
 
-            if get_network_info()["ip"] != current_ip:
+            latest = get_network_info()
+            if latest["ip"] != current_ip or latest.get("url") != network["url"]:
                 raise ConnectionError("Network changed. Refreshing the connection.")
             if backend.poll() is not None:
 
@@ -203,7 +206,7 @@ def start_nexus():
                     f"Caddy stopped unexpectedly. " f"Exit code: {proxy.returncode}"
                 )
 
-            time.sleep(2)
+            time.sleep(8 if tail else 2)
 
     except ConnectionError as error:
         print(f"NEXUS: {error}", flush=True)

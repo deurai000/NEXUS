@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 import qrcode
 from controllers.version import VERSION
+from controllers.network import TAILSCALE
 from controllers.approval import ApprovalGate
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
@@ -198,10 +199,16 @@ class NexusDesktop(QWidget):
 
         self.server.errorOccurred.connect(self.server_error)
 
-        self.auto_server = QCheckBox("Auto-start server with DuckDNS")
+        self.auto_server = QCheckBox("Auto-start configured server")
         settings.insertWidget(1, self.auto_server)
         options = QFormLayout()
         settings.addLayout(options)
+        self.connection = QComboBox()
+        self.connection.addItem("Automatic", "auto")
+        self.connection.addItem("Local discovery", "lan")
+        self.connection.addItem("Tailscale" if TAILSCALE.is_file() else "Tailscale (not installed)", "tailscale")
+        options.addRow("Connection", self.connection)
+        self.connection.activated.connect(self.choose_connection)
         self.theme = QComboBox()
         self.theme.addItems(["Dark", "Light"])
         self.retry_choice = QComboBox()
@@ -234,8 +241,29 @@ class NexusDesktop(QWidget):
         for choice in (self.theme, self.retry_choice, self.history):
             choice.activated.connect(self.save_preferences)
 
+    def choose_connection(self):
+        selected = self.connection.currentData()
+        if selected == "tailscale" and self.saved["connection"] != selected:
+            if not TAILSCALE.is_file():
+                QMessageBox.information(self, "Tailscale", "Install Tailscale on Windows and on your phone. Enable MagicDNS and HTTPS in your tailnet.")
+                self.connection.setCurrentIndex(self.connection.findData(self.saved["connection"]))
+                return
+            if QMessageBox.question(self, "Private network",
+                    "Allow paired controllers over Tailscale only? Enable MagicDNS and HTTPS. "
+                    "The certificate makes this PC's Tailscale hostname public in certificate logs.",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                self.connection.setCurrentIndex(self.connection.findData(self.saved["connection"]))
+                return
+        self.save_preferences()
+        if self.saved["connection"] == "lan":
+            self.feedback.setText("LAN discovery advertises a local name. Devices must trust this PC's Caddy root.")
+        elif self.saved["connection"] == "tailscale":
+            self.feedback.setText("Connect both devices to Tailscale. Enable MagicDNS and HTTPS.")
+
     def apply_preferences(self, saved, grants):
         self.saved = saved
+        self.connection.setCurrentIndex(self.connection.findData(saved["connection"]))
+        self.dns_button.setVisible(saved["connection"] == "auto")
         self.session_grants = list(grants)
         self.theme.setCurrentText(saved["theme"])
         self.retry_choice.setCurrentIndex(self.retry_choice.findData(saved["retry"]))
@@ -255,7 +283,7 @@ class NexusDesktop(QWidget):
         if not remember and self.sender() in self.grant_boxes.values():
             self.session_grants = grants
             return
-        saved = dict(theme=self.theme.currentText(), retry=self.retry_choice.currentData(),
+        saved = dict(connection=self.connection.currentData(), theme=self.theme.currentText(), retry=self.retry_choice.currentData(),
                      history=self.history.currentData(), auto_server=self.auto_server.isChecked(),
                      remember=remember, grants=grants if remember else [])
         try:
@@ -417,7 +445,7 @@ class NexusDesktop(QWidget):
 
     def begin(self, at_sign_in=False):
         try:
-            configured = bool(trusted.hostname() and trusted.SECRET.is_file())
+            configured = self.saved["connection"] != "auto" or bool(trusted.hostname() and trusted.SECRET.is_file())
         except (OSError, ValueError):
             configured = False
         if self.settings_error or not self.auto_server.isChecked():
@@ -481,7 +509,7 @@ class NexusDesktop(QWidget):
         self.retry.stop()
         self.stopping = False
         try:
-            needs_config = bool(trusted.hostname() and not trusted.SECRET.is_file())
+            needs_config = self.saved["connection"] == "auto" and bool(trusted.hostname() and not trusted.SECRET.is_file())
         except (ValueError, OSError):
             needs_config = True
         if needs_config:
@@ -495,6 +523,7 @@ class NexusDesktop(QWidget):
         self.allow_clipboard.setEnabled(False)
         self.allow_routines.setEnabled(False)
         self.allow_files.setEnabled(False)
+        self.connection.setEnabled(False)
         self.dns_button.setEnabled(False)
         self.ready_buffer = ""
         self.logs.appendPlainText("Starting NEXUS…")
@@ -509,6 +538,7 @@ class NexusDesktop(QWidget):
 
         environment = QProcessEnvironment.systemEnvironment()
 
+        environment.insert("NEXUS_CONNECTION", self.saved["connection"])
         environment.insert("NEXUS_MANAGEMENT_TOKEN", self.management_token)
         environment.insert("NEXUS_APPROVAL_GATE", self.approval_name)
 
@@ -582,7 +612,8 @@ class NexusDesktop(QWidget):
 
             layout = QVBoxLayout(dialog)
 
-            title = QLabel("Scan to connect to NEXUS")
+            title = QLabel("Scan to pair · " + pairing_data["server"].split("/")[2])
+            title.setWordWrap(True)
 
             title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -869,6 +900,7 @@ class NexusDesktop(QWidget):
         self.allow_clipboard.setEnabled(True)
         self.allow_routines.setEnabled(True)
         self.allow_files.setEnabled(True)
+        self.connection.setEnabled(True)
         self.dns_button.setEnabled(True)
 
         self.set_status("Server Offline")
