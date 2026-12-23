@@ -1,0 +1,30 @@
+<div id="boards">
+  <div class="board-bar">
+    <div id="boardTabs" role="group" aria-label="Dashboard pages"></div>
+    <button id="boardEdit">{{icon('notebook-pen')}}Edit</button>
+    <button id="boardNew">+ New page</button>
+  </div>
+  <form id="boardCreate" hidden>
+    <label>Start with<select id="boardPreset"></select></label>
+    <button class="accent">Create page</button>
+    <button type="button" id="boardDismiss">Cancel</button>
+  </form>
+  <div id="boardEditor" hidden>
+    <label>Page name<input id="boardName" maxlength="32" autocomplete="off" required></label>
+    <label>Theme<select id="boardTheme"></select></label>
+    <label>Widget<select id="boardPicker"></select></label>
+    <button id="boardAdd">+ Add widget</button>
+    <button id="boardDelete">Delete page</button>
+    <p>Drag the handle or use the arrows to reorder. Choose a width and enter an emoji or initials for a custom icon.</p>
+    <button id="boardSave" class="accent">Save changes</button>
+    <button id="boardCancel">Cancel</button>
+  </div>
+  <p id="boardMessage" role="status"></p>
+  <div id="boardGrid"></div>
+  <div id="boardFiles">
+    <button id="boardExport">{{icon('download')}}Export</button>
+    <button id="boardImport">{{icon('upload')}}Import</button>
+    <input id="boardFile" type="file" accept=".json,application/json" hidden>
+    <small>Layouts stay in this browser. Export all pages to move them to another device.</small>
+  </div>
+</div>

@@ -10,6 +10,12 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 
 *Mobile screenshots from an earlier build. Connection state, permissions, and performance readings are simulated.*
 
+## Custom dashboards
+
+Open **Dashboards** from the sidebar. Select **New page** for a Study, Developer, Gaming, Work or blank layout. Choose **Edit** to rename a page, change its theme, add or remove widgets and set custom emoji or initials. Drag a handle or use the arrows to reorder widgets. Choose Compact, Wide or Full row, then **Save changes**. Narrow screens stack widgets in one column.
+
+Up to eight pages are saved in this browser for the current NEXUS address. **Export** downloads all layouts as JSON. **Import** validates the file and asks before replacing your pages. Layouts include names and icons. They exclude pairing credentials and live readings. The 25-minute timer resets on reload. Home stays unchanged.
+
 ## Live Desktop
 
 On Windows, open **Overview → Share Screen**, choose a paired device and monitor, then approve the ten-minute session. On that device, open **Live Desktop → Connect**. Use **Expand** and rotate the device for landscape. Zoom in and scroll to inspect details. Choose a pointer mode to click or send text to the focused window if Remote input is enabled and permitted.
@@ -155,11 +161,11 @@ Use the hostname in the pairing QR code. Each mode listens on port 8443 on its s
 - **Upgrade** by choosing **Quit NEXUS** in the system tray, then running the new setup executable. Setup checks the bundled runtime before replacing an existing installation. Use the same Windows account. No separate Python installation is required.
 - **Uninstall** from **Windows Settings → Apps → Installed apps → NEXUS**. Setup removes the bundled program, Start menu shortcut and matching Windows sign-in entry. Older releases need an upgrade to v3.3.0 or later to add this option.
 - **Data stays on this PC** in `%LOCALAPPDATA%\Programs\NEXUS\data`. Reinstalling reuses preferences, remembered permissions, authorized devices, DuckDNS credentials and transfer folders. Before giving away a PC, revoke devices and remove private data separately. Extra files outside this folder may be retained in a sibling `NEXUS.previous-*` directory.
-- **Verify a build** with `NEXUS-Setup-5.0.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
+- **Verify a build** with `NEXUS-Setup-5.1.0.exe --verify`. This runs the lifecycle checks using a temporary installation, test registry keys, sample data and a temporary shortcut. Exit code 0 indicates success.
 
 ## Release integrity
 
-**v5.0.0 is unsigned.** Compare the installer SHA-256 with its GitHub release digest and check the source tag. A matching checksum alone cannot establish the identity of the publisher.
+**v5.1.0 is unsigned.** Compare the installer SHA-256 with its GitHub release digest and check the source tag. A matching checksum alone cannot establish the identity of the publisher.
 
 For future signed builds, maintainers can use `Sign-Release.ps1` with the installer, certificate thumbprint and timestamp server. It requires a code-signing certificate in the current Windows user store. Run `Verify-Update.ps1` with the installer, independently obtained expected SHA-256 and trusted publisher certificate thumbprint. It checks the checksum, Windows signature, timestamp, publisher and product version without running the installer. It rejects unsigned releases including this one. Successful publisher signing and verification remain pending.
 
