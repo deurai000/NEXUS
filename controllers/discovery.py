@@ -12,7 +12,7 @@ class NexusDiscovery:
     def start(self, ip):
         self.stop()
 
-        self.zeroconf = Zeroconf(ip_version=IPVersion.V4Only)
+        self.zeroconf = Zeroconf(interfaces=[ip], ip_version=IPVersion.V4Only)
 
         self.service = ServiceInfo(
             type_="_https._tcp.local.",
