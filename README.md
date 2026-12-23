@@ -26,10 +26,18 @@ Use a phone or tablet as a touchpad, presentation remote, and system monitor for
 
 Start or stop the server from any tab or right-click the NEXUS tray icon. Hover over the icon to check server status. Closing the window keeps NEXUS running when the tray is available. Choose **Quit NEXUS** to exit.
 
-- **Overview** handles pairing, Windows sign-in, HTTPS, screen sharing and transfer folders.
+- **Overview** handles pairing, screen sharing and transfer folders.
 - **Permissions** controls access for all paired devices. Stop the server before changing permissions.
 - **Devices** lists authorized devices and their last activity. Select **Refresh** to update the list. Select a device and confirm **Revoke access** to require pairing again.
 - **Activity** shows recent server messages. Clearing the view leaves the server running.
+
+## Desktop settings
+
+Open **Settings** to configure DuckDNS HTTPS, Windows sign-in, automatic server startup with DuckDNS, the first network retry delay, light or dark appearance and the number of lines kept in Activity. Activity messages stay in memory. Windows sign-in is a separate Windows setting.
+
+In **Permissions**, enable **Remember permissions on restart** only if you want the selected controls available to all paired devices on future launches. Turning this off removes saved grants immediately and keeps the current choices until you quit.
+
+NEXUS saves preferences locally in `data/preferences.json`. DuckDNS credentials stay separate. If preferences are unreadable or invalid, NEXUS shows Settings, disables remote permissions and skips automatic server startup. Check Activity, correct the file or change a preference to save fresh settings.
 
 ## Pair and manage devices
 
@@ -49,7 +57,7 @@ The last 30 transfer results, including filenames, are stored in this browser. U
 
 ## Power and displays
 
-In NEXUS Control on Windows, stop the server and enable **PC power controls** or **Display projection** before restarting the server. Both are off by default. The switches apply to all paired devices until you quit NEXUS.
+In NEXUS Control on Windows, stop the server and enable **PC power controls** or **Display projection** before restarting the server. Both are off by default. The switches apply to all paired devices until you quit NEXUS unless you opt to remember permissions.
 
 Use **PC Controls** to lock, sleep, restart or shut down. Save your work first. In **Displays**, check the active screens and adjust brightness on supported monitors. Confirm projection changes on the phone. Connect another monitor before choosing **Second only**. Use **Windows** to snap, move or minimize the focused window, and **Media** to change audio output.
 
@@ -92,7 +100,7 @@ Open **Media** to play or pause, skip tracks, stop playback, adjust volume, mute
 Use a trusted local network. Both devices need to reach each other. The standard setup uses DuckDNS and Caddy for HTTPS and requires internet access for DNS and certificate setup.
 
 1. On Windows x64, check [Releases](https://github.com/deurai000/NEXUS/releases) for a NEXUS setup executable. Installers include Python and are **unsigned**. If a release only contains source files, follow [Run from source](#run-from-source).
-2. Open **NEXUS** from Start. Choose **Configure DuckDNS HTTPS** and supply your own DuckDNS hostname and token.
+2. Open **NEXUS** from Start. Choose **Settings → Configure DuckDNS HTTPS** and supply your own DuckDNS hostname and token.
 3. When **Server Online** appears, select **Pair New Device**. Scan the QR code within two minutes and name your device in the browser.
 4. Check the request on the PC. Approve only the device you just paired. Open the navigation menu on your phone to choose a control.
 
@@ -104,7 +112,7 @@ Treat a paired device as a remote control for your signed-in Windows session. So
 
 - **Keep access local.** Leave router port forwarding disabled. DuckDNS publishes the PC's local IP address in DNS. Never proceed through a certificate warning.
 - **Protect pairing details.** Keep QR codes, tokens, and the local `data/` directory private. Review paired devices in **Settings** and revoke access for lost or unused devices.
-- **Limit permissions.** Stop the server before changing remote input, file transfer, or clipboard permissions. Enable only what you need, then restart the server. These permissions apply to all paired devices and reset when NEXUS quits.
+- **Limit permissions.** Stop the server before changing remote input, file transfer, or clipboard permissions. Enable only what you need, then restart the server. These permissions apply to all paired devices and reset when NEXUS quits unless you opt to remember them.
 - **Review removal requests on Windows.** App removal requires local approval within 90 seconds. Remote input pauses during review. Decline unexpected requests. Uninstalling may remove app data or affect other apps in the same package.
 - **Weather is optional.** Choosing a city enables weather requests to [Open-Meteo](https://open-meteo.com/).
 

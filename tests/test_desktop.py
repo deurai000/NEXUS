@@ -1,7 +1,7 @@
 import subprocess
 import uuid
 import tempfile
-from controllers import auth
+from controllers import auth, preferences
 from PySide6.QtWidgets import QMessageBox
 import sys
 import unittest
@@ -17,9 +17,68 @@ from desktop import NexusDesktop
 
 class DesktopTests(unittest.TestCase):
     def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(preferences, "FILE", Path(folder) / "preferences.json"))
         settings = patch("start_nexus.load_settings")
         self.load_settings = settings.start()
         self.addCleanup(settings.stop)
+
+    def window(self):
+        w = NexusDesktop()
+        self.addCleanup(w.tray.hide)
+        self.addCleanup(w.hide)
+        return w
+
+    def test_preferences_survive_reopen(self):
+        w = self.window()
+        w.theme.setCurrentText("Light")
+        w.retry_choice.setCurrentIndex(1)
+        w.history.setCurrentIndex(0)
+        w.auto_server.click()
+        w.allow_power.click()
+        self.assertFalse(self.window().allow_power.isChecked())
+        w.remember.click()
+        restored = self.window()
+        self.assertTrue(restored.allow_power.isChecked())
+        self.assertFalse(restored.allow_input.isChecked())
+        self.assertEqual(restored.theme.currentText(), "Light")
+        self.assertEqual(restored.logs.maximumBlockCount(), 100)
+        self.assertEqual(restored.retry_delay, 5000)
+        with patch.object(restored, "start_server") as start, patch("desktop.trusted") as dns:
+            dns.hostname.return_value = "test.duckdns.org"
+            restored.begin(True)
+            start.assert_not_called()
+        restored.remember.click()
+        self.assertTrue(restored.allow_power.isChecked())
+        self.assertEqual(preferences.load()["grants"], [])
+        self.assertFalse(self.window().allow_power.isChecked())
+
+    def test_reject_invalid_preferences(self):
+        for fields in (dict(theme="blue"), dict(retry=True), dict(history=0),
+                       dict(auto_server=1), dict(remember="false"), dict(grants=["files"]),
+                       dict(remember=True, grants=["admin"]), dict(token="private")):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                preferences.save({**preferences.defaults(), **fields})
+        preferences.FILE.write_text("{broken")
+        w = self.window()
+        with patch.object(w, "start_server") as start, patch("desktop.trusted"):
+            w.begin(True)
+            start.assert_not_called()
+        self.assertEqual(w.tabs.currentIndex(), 4)
+        self.assertFalse(any(box.isChecked() for box in w.grant_boxes.values()))
+        self.assertIn("preferences.json", w.logs.toPlainText())
+        self.assertEqual(preferences.FILE.read_text(), "{broken")
+
+    def test_save_failure_restores_previous_choices(self):
+        w = self.window()
+        w.allow_input.click()
+        self.assertFalse(preferences.FILE.exists())
+        w.remember.click()
+        with patch.object(Path, "replace", side_effect=OSError), patch.object(QMessageBox, "warning") as warning:
+            w.allow_input.click()
+            warning.assert_called_once()
+        self.assertTrue(w.allow_input.isChecked())
+        self.assertEqual(preferences.load()["grants"], ["input"])
 
     def test_device_selection_and_confirmation(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(auth, "DB_PATH", Path(folder) / "test.db"):
