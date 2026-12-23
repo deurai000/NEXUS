@@ -9,12 +9,14 @@ LIMITS = (100, 500, 1000)
 
 
 def defaults():
-    return dict(theme="Dark", retry=3, history=500, auto_server=True, remember=False, grants=[])
+    return dict(connection="auto", theme="Dark", retry=3, history=500, auto_server=True, remember=False, grants=[])
 
 
 def validate(data):
     if not isinstance(data, dict) or data.keys() != defaults().keys():
         raise ValueError("Invalid settings fields")
+    if data["connection"] not in ("auto", "lan", "tailscale"):
+        raise ValueError("Invalid connection mode")
     if data["theme"] not in ("Dark", "Light"):
         raise ValueError("Invalid appearance")
     for key, choices in (("retry", DELAYS), ("history", LIMITS)):
@@ -34,7 +36,10 @@ def load():
         raw = FILE.read_text(encoding="utf-8")
     except FileNotFoundError:
         return defaults()
-    return validate(json.loads(raw))
+    data = json.loads(raw)
+    if isinstance(data, dict):
+        data.setdefault("connection", "auto")
+    return validate(data)
 
 
 def save(data):

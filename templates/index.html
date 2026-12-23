@@ -105,6 +105,30 @@
 {% for id,ico,label in [('lock','lock','Lock PC'),('restart','rotate-cw','Restart'),('shutdown','power','Shut down'),('sleep','moon','Sleep')] %}
 <button disabled data-power="{{id}}">{{icon(ico)}}{{label}}</button>{% endfor %}</div></section>
 </div>
+{% elif page == 'computers' %}
+<div id="computers">
+  <section>
+    {{heading('monitor','This PC')}}
+    <strong>{{host}}</strong><small id="pcOrigin"></small>
+    <p id="pcStatus" role="status">Checking connection…</p>
+    <button id="pcCheck">Check connection</button>
+  </section>
+  <section>
+    {{heading('monitor','Nearby PCs')}}
+    <p id="pcHint">Choose Local discovery on both PCs in Windows Settings.</p>
+    <div id="nearbyPCs"></div>
+  </section>
+  <section>
+    {{heading('layers','Saved PCs')}}
+    <div id="savedPCs"></div>
+    <form id="addPC">
+      <label>Name<input id="pcName" required maxlength="48" placeholder="Work PC"></label>
+      <label>Dashboard address<input type="url" id="pcUrl" required placeholder="https://my-pc.duckdns.org:8443" autocomplete="off"></label>
+      <button>Save PC</button>
+    </form>
+    <small>Links stay in this browser for this site. Check the address before opening. Pair separately on each PC. Removing a link keeps its authorization.</small>
+  </section>
+</div>
 {% elif page == 'settings' %}
 <div id="settings"><h2>Weather</h2>
 <form id="locationForm"><label>City<input id="city" required maxlength="80" placeholder="Search for a city"></label>
@@ -128,8 +152,9 @@
 {% if page in ['allapps','spaces'] %}<script src="/static/js/applications.js"></script>{% endif %}
 {% if page == 'presentation' %}<script src="/static/js/presentation.js"></script>{% endif %}
 {% if page == 'files' %}<script src="/static/js/files.js"></script>{% endif %}
-{% if page in ['remote','presentation','files','spaces','allapps','audio','settings'] %}
+{% if page in ['remote','presentation','files','spaces','allapps','audio','window','settings'] %}
 <script src="/static/js/tools.js"></script>
 {% endif %}
 {% if page in ['home','settings'] %}<script src="/static/js/weather.js"></script>{% endif %}
+{% if page == 'computers' %}<script src="/static/js/computers.js"></script>{% endif %}
 </body></html>
